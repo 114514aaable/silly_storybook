@@ -1,0 +1,7 @@
+# 运行时产物
+hosts/cli/.saves/
+tests/.tmp-*/
+*.log
+
+# 本项目零依赖；留着防手滑
+node_modules/

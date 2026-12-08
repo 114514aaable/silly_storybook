@@ -1,0 +1,510 @@
+/**
+ * StoryRuntime：应用服务层（docs/07 模式 5）。
+ *
+ * 唯一写 StoryState 的地方：
+ *   命令 → CommandRouter → rules 掷骰 → effects 结算 → 场景栈切换 → Outcome/View
+ *
+ * 时间分两套（模仿 RPG 的 Store.step / Timeline）：
+ *   - logical：每个被接受的命令 +1，只在这里推；
+ *   - story  ：只由内容里的 story.advance / story.set 推。
+ *
+ * 不 import fs / http / 宿主代码；持久化走注入的 repository。
+ */
+
+import { cloneState, revealedClues } from '../contracts/state.mjs';
+import { assertValid } from '../contracts/schema.mjs';
+import { ERROR_CODES, gameError } from '../contracts/errors.mjs';
+import { feedbackSignalCount, hasVisibleFeedback, outcomeShape } from '../contracts/outcome.mjs';
+import { err, ok } from '../contracts/result.mjs';
+import { SAVE_PROTOCOL, validateSave } from '../contracts/save.mjs';
+import { applyNarrativeEffects } from './effects.mjs';
+import { availableActions, buildScenePacket, pickEntry, SceneStack, transitionOf } from './scenes.mjs';
+import { parseCommand, resolveCommand } from './commands.mjs';
+import { buildDialogueView, inspectEntity, journalOf } from './queries.mjs';
+import { EventLog } from './events.mjs';
+import { createRng } from './rng.mjs';
+
+function toChoice(action) {
+  const choice = { id: action.id, label: action.label, kind: action.kind };
+  if (action.check) choice.check = { dc: action.check.dc };
+  return choice;
+}
+
+function replaySafe(command) {
+  if (!command) return undefined;
+  const copy = { ...command };
+  delete copy.expectedVersion;
+  // 只记录能重放的命令；格式错的那条命令本身不该污染事件流。
+  return parseCommand(copy).ok ? copy : undefined;
+}
+
+export class StoryRuntime {
+  #opened;
+
+  constructor({ canon, content, state, stack, registry, rules, storyteller, repository = null, events = null, sceneId = null }) {
+    this.canon = canon;
+    this.content = content;
+    /** 只由本类写；宿主请用 view / query。 */
+    this.state = state;
+    this.stack = stack;
+    this.sceneId = sceneId ?? content.start;
+    this.registry = registry;
+    this.rules = rules;
+    this.storyteller = storyteller;
+    this.repository = repository;
+    this.events = events ?? EventLog.from([]);
+    this.rng = this.#rngFor(state);
+    this.#opened = state.turn > 0;
+  }
+
+  // ------------------------------------------------------------ 只读视图
+
+  get node() {
+    return this.registry.get(this.sceneId);
+  }
+
+  get scene() {
+    return buildScenePacket({ node: this.node, state: this.state, canon: this.canon });
+  }
+
+  get choices() {
+    return availableActions(this.node, this.state).map(toChoice);
+  }
+
+  get finished() {
+    return this.node.end === true;
+  }
+
+  get clues() {
+    return revealedClues(this.state);
+  }
+
+  get view() {
+    return this.query({ kind: 'view' });
+  }
+
+  availableAction(id) {
+    return this.choices.find((choice) => choice.id === id) ?? null;
+  }
+
+  snapshot() {
+    return {
+      contentId: this.content.id,
+      seed: this.state.seed,
+      scene: this.sceneId,
+      state: cloneState(this.state),
+      stack: this.stack.frames,
+      events: this.events.records,
+    };
+  }
+
+  // --------------------------------------------------------------- 生命周期
+
+  open(sceneId = this.content.start) {
+    if (this.#opened) throw new Error('故事已经打开；读档请用 load()');
+
+    this.sceneId = sceneId;
+    this.stack = new SceneStack([]);
+    const node = this.registry.get(sceneId);
+
+    const entered = this.#enter(node);
+    this.state.turn += 1;
+    this.state.version += 1;
+
+    const outcome = this.#entryOutcome(node, entered);
+    this.#opened = true;
+    return { outcome, view: this.view };
+  }
+
+  execute(command) {
+    const parsed = parseCommand(command);
+    if (!parsed.ok) {
+      return this.#reject(
+        gameError(ERROR_CODES.COMMAND_INVALID, `命令格式不合法：${parsed.errors.join('；')}`, {
+          hint: 'StoryCommand 只有 choose / move / talk / use / wait 五种。',
+        }),
+        { command },
+      );
+    }
+
+    const versionReject = this.#checkVersion(command.expectedVersion, command);
+    if (versionReject) return versionReject;
+
+    if (command.kind === 'wait') return this.#advanceTurn(command);
+
+    const node = this.node;
+    const resolved = resolveCommand(command, { node, state: this.state });
+    if (resolved.error) return this.#reject(resolved.error, { command });
+    const definition = resolved.action;
+
+    // --- 检定：DC 由内容写，骰子只在 rules 里掷（AGENTS.md §3）
+    let branch = definition;
+    let roll = null;
+    if (definition.check) {
+      roll = this.rules.roll(this.rng, definition.check, this.state);
+      this.state.rollIndex = this.rng.cursor;
+      branch = roll.success ? definition.onSuccess : definition.onFailure;
+    }
+    // 没有检定时 branch 就是 definition：不能重复叠一遍（否则 effect 结算两次）
+    const extra = branch === definition ? null : branch;
+
+    const transition = transitionOf(extra?.next ?? definition.next);
+    if (transition) {
+      const transitionError = this.#transitionError(transition);
+      if (transitionError) return this.#reject(transitionError, { command });
+    }
+
+    const applied = applyNarrativeEffects(this.state, [
+      ...(definition.effects ?? []),
+      ...(extra?.effects ?? []),
+    ]);
+    const observations = [
+      ...(definition.observations ?? []),
+      ...(extra?.observations ?? []),
+      ...applied.observations,
+    ];
+    const hooks = [...(definition.hooks ?? []), ...(extra?.hooks ?? [])];
+    const risks = [...(definition.risks ?? []), ...(extra?.risks ?? []), ...applied.risks];
+    const narrationParts = [extra?.narration ?? definition.narration];
+
+    const targetLocation = extra?.location ?? definition.location;
+    if (targetLocation !== undefined) {
+      if (!node.locations.includes(targetLocation)) {
+        throw new Error(`行动 ${definition.id} 的目标地点 ${targetLocation} 不在场景 ${node.id} 里`);
+      }
+      this.state.location = targetLocation;
+    }
+
+    let next = null;
+    let currentNode = node;
+    if (transition) {
+      const entered = this.registry.get(this.#applyTransition(transition));
+      const enteredTurn = this.#enter(entered);
+      narrationParts.push(enteredTurn.entry.narration);
+      observations.push(...(enteredTurn.entry.observations ?? []), ...enteredTurn.applied.observations);
+      hooks.push(...(enteredTurn.entry.hooks ?? []));
+      risks.push(...(enteredTurn.entry.risks ?? []), ...enteredTurn.applied.risks);
+      applied.deltas.push(...enteredTurn.applied.deltas);
+      next = entered.id;
+      currentNode = entered;
+    }
+
+    this.#passTime(1);
+    this.state.turn += 1;
+    this.state.version += 1;
+
+    const outcome = this.#composeOutcome({
+      narration: narrationParts.join('\n\n'),
+      observations,
+      deltas: applied.deltas,
+      hooks,
+      risks,
+      patches: applied.patches,
+      node: currentNode,
+      next,
+      roll,
+    });
+
+    this.#record(outcome, { kind: next ? 'enter' : 'action', actionId: definition.id, command });
+    return outcome;
+  }
+
+  /** 玩家主动推进时间（PROJECT.md §2.6）：没有行动，就让一拍过去。 */
+  advanceTime(options = {}) {
+    const versionReject = this.#checkVersion(options.expectedVersion, { kind: 'wait' });
+    if (versionReject) return versionReject;
+    return this.#advanceTurn({ kind: 'wait' });
+  }
+
+  query(query) {
+    switch (query?.kind) {
+      case 'view':
+        return buildDialogueView({
+          content: this.content,
+          canon: this.canon,
+          node: this.node,
+          state: this.state,
+          stack: this.stack,
+          packet: this.scene,
+          choices: this.choices,
+          finished: this.finished,
+        });
+      case 'inspect':
+        return inspectEntity({ packet: this.scene, entityId: query.entityId, state: this.state });
+      case 'journal':
+        return journalOf(this.state.transcript, query.limit ?? 10);
+      case 'events':
+        return { events: this.events.records };
+      default:
+        throw new Error(`未知查询：${JSON.stringify(query)}`);
+    }
+  }
+
+  // ------------------------------------------------------------- 持久化
+
+  async save(name = `turn-${this.state.version}`) {
+    if (!this.repository) {
+      return err(
+        gameError(ERROR_CODES.PERSISTENCE_UNAVAILABLE, '没有配置存档仓库（repository）', {
+          hint: '给 createStoryRuntime 传 repository。',
+        }),
+      );
+    }
+
+    const snapshot = {
+      protocol: SAVE_PROTOCOL,
+      id: name,
+      name,
+      contentId: this.content.id,
+      savedAt: new Date().toISOString(),
+      seed: this.state.seed,
+      options: {},
+      scene: this.sceneId,
+      state: cloneState(this.state),
+      stack: this.stack.frames,
+      events: this.events.records,
+    };
+
+    try {
+      validateSave(snapshot);
+    } catch (error) {
+      return err(gameError(ERROR_CODES.PERSISTENCE_BAD_SAVE, `存档格式不合法：${error.message}`));
+    }
+    if (this.repository.appendEvents) {
+      await this.repository.appendEvents(name, snapshot.events);
+    }
+    await this.repository.save(snapshot);
+    return ok(snapshot);
+  }
+
+  async load(name) {
+    if (!this.repository) {
+      return err(
+        gameError(ERROR_CODES.PERSISTENCE_UNAVAILABLE, '没有配置存档仓库（repository）', {
+          hint: '给 createStoryRuntime 传 repository。',
+        }),
+      );
+    }
+
+    const snapshot = await this.repository.load(name);
+    if (!snapshot) {
+      return err(gameError(ERROR_CODES.PERSISTENCE_MISSING, `没有找到存档 ${name}`));
+    }
+
+    try {
+      validateSave(snapshot);
+    } catch (error) {
+      return err(gameError(ERROR_CODES.PERSISTENCE_BAD_SAVE, `存档不合法：${error.message}`));
+    }
+
+    if (snapshot.contentId !== this.content.id) {
+      return err(
+        gameError(
+          ERROR_CODES.PERSISTENCE_MISMATCH,
+          `存档属于内容包 ${snapshot.contentId}，当前是 ${this.content.id}`,
+        ),
+      );
+    }
+
+    this.state = cloneState(snapshot.state);
+    this.stack = SceneStack.from(snapshot.stack);
+    this.sceneId = snapshot.scene;
+    this.events = EventLog.from(snapshot.events);
+    this.rng = this.#rngFor(this.state);
+    this.#opened = true;
+    return ok(this.view);
+  }
+
+  async list(contentId = this.content.id) {
+    if (!this.repository) return ok([]);
+    const metas = await this.repository.list();
+    return ok(metas.filter((meta) => meta.contentId === contentId));
+  }
+
+  // ------------------------------------------------------------- 内部实现
+
+  #rngFor(state) {
+    const rng = createRng(state.seed);
+    // 读档后要恢复到同一骰子位置：rollIndex 记录已经掷过几次。
+    for (let index = 0; index < state.rollIndex; index += 1) rng.d10();
+    return rng;
+  }
+
+  #checkVersion(expectedVersion, command) {
+    if (expectedVersion === undefined) return null;
+    if (expectedVersion === this.state.version) return null;
+    return this.#reject(
+      gameError(
+        ERROR_CODES.COMMAND_STALE,
+        `命令基于旧版本（你看到的是第 ${expectedVersion} 版，现在是第 ${this.state.version} 版）。`,
+        { hint: '重新取一次 view，再发同一条命令。' },
+      ),
+      { command },
+    );
+  }
+
+  #transitionError(transition) {
+    if (transition.op === 'pop') {
+      return this.stack.size === 0
+        ? gameError(ERROR_CODES.SCENE_TRANSITION, '场景栈是空的，没有可以退回的地方。')
+        : null;
+    }
+    try {
+      this.registry.get(transition.id);
+      return null;
+    } catch (error) {
+      return gameError(ERROR_CODES.SCENE_TRANSITION, error.message);
+    }
+  }
+
+  #applyTransition(transition) {
+    switch (transition.op) {
+      case 'push':
+        this.stack.push(this.sceneId);
+        this.sceneId = transition.id;
+        return this.sceneId;
+      case 'replace':
+        if (this.stack.size > 0) this.stack.replace(transition.id);
+        this.sceneId = transition.id;
+        return this.sceneId;
+      case 'pop':
+        this.sceneId = this.stack.pop();
+        return this.sceneId;
+      default:
+        throw new Error(`未知场景切换操作：${transition.op}`);
+    }
+  }
+
+  #enter(node) {
+    this.sceneId = node.id;
+    this.state.location = node.locations[0];
+    if (!this.state.visited.includes(node.id)) this.state.visited.push(node.id);
+    const entry = pickEntry(node, this.state);
+    const applied = applyNarrativeEffects(this.state, entry.effects ?? []);
+    return { entry, applied };
+  }
+
+  /** 逻辑时间只从这里推进。故事时间不在这里动。 */
+  #passTime(beats = 1) {
+    this.state.time.logical.tick += beats;
+  }
+
+  #advanceTurn(command) {
+    if (this.finished) {
+      return this.#reject(
+        gameError(ERROR_CODES.STORY_FINISHED, '故事已经结束，没有下一拍了。'),
+        { command },
+      );
+    }
+
+    const node = this.node;
+    const idle = node.idle ?? { narration: '你站着，让时间过去一点。' };
+    const applied = applyNarrativeEffects(this.state, idle.effects ?? []);
+
+    this.#passTime(1);
+    this.state.turn += 1;
+    this.state.version += 1;
+
+    const outcome = this.#composeOutcome({
+      narration: idle.narration,
+      observations: [...(idle.observations ?? []), ...applied.observations],
+      deltas: applied.deltas,
+      hooks: [...(idle.hooks ?? [])],
+      risks: [...(idle.risks ?? []), ...applied.risks],
+      patches: applied.patches,
+      node,
+      next: null,
+      roll: null,
+    });
+
+    this.#record(outcome, { kind: 'advance', actionId: null, command });
+    return outcome;
+  }
+
+  #entryOutcome(node, { entry, applied }) {
+    const outcome = this.#composeOutcome({
+      narration: entry.narration,
+      observations: [...(entry.observations ?? []), ...applied.observations],
+      deltas: applied.deltas,
+      hooks: [...(entry.hooks ?? [])],
+      risks: [...(entry.risks ?? []), ...applied.risks],
+      patches: applied.patches,
+      node,
+      next: null,
+      roll: null,
+    });
+    this.#record(outcome, { kind: 'open', actionId: null, command: undefined });
+    return outcome;
+  }
+
+  #composeOutcome({ narration, observations, deltas, hooks, risks, patches, node, next, roll }) {
+    const feedback = { narration, observations, deltas, hooks, risks };
+    if (Array.isArray(node.ambient) && node.ambient.length > 0) {
+      feedback.companionFeed = [...node.ambient];
+    }
+
+    const outcome = { ok: true, accepted: true, narration, feedback, scenePatch: patches };
+    if (next) outcome.next = next;
+    if (roll) outcome.roll = roll;
+    return outcome;
+  }
+
+  #record(outcome, { kind, actionId, command }) {
+    assertValid(outcome, outcomeShape, 'Outcome');
+    if (!hasVisibleFeedback(outcome)) {
+      throw new Error(
+        `拒绝提交一个「沉默的回合」：${kind}${actionId ? ` / ${actionId}` : ''} ` +
+          `（可见反馈数 = ${feedbackSignalCount(outcome.feedback)}，narration = ${JSON.stringify(outcome.feedback.narration)}）`,
+      );
+    }
+
+    this.state.transcript.push({
+      turn: this.state.turn,
+      tick: this.state.time.logical.tick,
+      actor: 'player',
+      kind,
+      actionId,
+      text: outcome.narration,
+    });
+
+    this.events.append({
+      turn: this.state.turn,
+      tick: this.state.time.logical.tick,
+      kind: kind === 'enter' ? 'action' : kind,
+      actionId,
+      narration: outcome.narration,
+      deltas: outcome.feedback.deltas,
+      accepted: outcome.accepted,
+      command: replaySafe(command),
+      errorCode: outcome.error?.code,
+    });
+  }
+
+  #reject(error, { command } = {}) {
+    const feedback = { narration: error.message, observations: [], deltas: [], hooks: [], risks: [] };
+    const outcome = {
+      ok: false,
+      accepted: false,
+      narration: error.message,
+      feedback,
+      scenePatch: [],
+      error,
+    };
+    assertValid(outcome, outcomeShape, 'Outcome(rejected)');
+
+    this.events.append({
+      turn: this.state.turn,
+      tick: this.state.time.logical.tick,
+      kind: 'reject',
+      actionId:
+        command?.kind === 'choose' && typeof command.choiceId === 'string' ? command.choiceId : null,
+      narration: error.message,
+      deltas: [],
+      accepted: false,
+      command: replaySafe(command),
+      errorCode: error.code,
+    });
+
+    return outcome;
+  }
+}

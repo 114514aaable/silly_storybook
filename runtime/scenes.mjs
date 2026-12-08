@@ -1,0 +1,161 @@
+/**
+ * 场景层：注册表 + 场景栈 + ScenePacket 构造。
+ *
+ * 借 RPG 内核的两点：
+ * - 场景是数据（注册表），不是代码分支；
+ * - 场景切换是栈操作（push / replace / pop），由 runtime 执行，内容只表达意图。
+ *
+ * 这里不写状态，只读 NarrativeState。
+ */
+
+import { assertValid } from '../contracts/schema.mjs';
+import { scenePacketShape } from '../contracts/packet.mjs';
+import { testCondition } from './conditions.mjs';
+
+export class SceneRegistry {
+  constructor(nodes) {
+    this.nodes = nodes;
+  }
+
+  has(nodeId) {
+    return Boolean(this.nodes[nodeId]);
+  }
+
+  get(nodeId) {
+    const node = this.nodes[nodeId];
+    if (!node) throw new Error(`未知场景节点：${nodeId}`);
+    return node;
+  }
+
+  ids() {
+    return Object.keys(this.nodes);
+  }
+}
+
+export class SceneStack {
+  #frames;
+
+  constructor(ids = []) {
+    this.#frames = Array.isArray(ids) ? [...ids] : [];
+  }
+
+  static from(ids) {
+    return new SceneStack(ids);
+  }
+
+  get size() {
+    return this.#frames.length;
+  }
+
+  /** 栈顶 = “压栈之前所在的场景”；当前场景由 StoryRuntime.sceneId 持有。 */
+  get top() {
+    return this.#frames[this.#frames.length - 1];
+  }
+
+  get frames() {
+    return [...this.#frames];
+  }
+
+  push(nodeId) {
+    this.#frames.push(nodeId);
+    return this.top;
+  }
+
+  replace(nodeId) {
+    this.#frames[this.#frames.length - 1] = nodeId;
+    return this.top;
+  }
+
+  pop() {
+    if (this.#frames.length === 0) throw new Error('场景栈是空的，不能再 pop');
+    this.#frames.pop();
+    return this.top;
+  }
+
+  toJSON() {
+    return [...this.#frames];
+  }
+}
+
+export function isActionAvailable(node, action, state) {
+  if (action.at && !action.at.includes(state.location)) return false;
+  if (action.when && !testCondition(state, action.when, `action(${action.id}).when`)) return false;
+  return true;
+}
+
+export function availableActions(node, state) {
+  return node.actions.filter((action) => isActionAvailable(node, action, state));
+}
+
+export function pickEntry(node, state) {
+  const entry = node.entries.find(
+    (candidate) => candidate.when === undefined || testCondition(state, candidate.when, `${node.id}.entry.when`),
+  );
+  if (!entry) throw new Error(`场景 ${node.id} 没有可用的入口`);
+  return entry;
+}
+
+/** 场景切换意图：字符串 = replace；对象 = push / replace / pop。 */
+export function transitionOf(source) {
+  if (source === undefined || source === null) return null;
+  if (typeof source === 'string') return { op: 'replace', id: source };
+  const { op = 'replace', id } = source;
+  if (!['push', 'replace', 'pop'].includes(op)) {
+    throw new Error(`未知的场景切换操作：${op}`);
+  }
+  if (op !== 'pop' && (typeof id !== 'string' || id === '')) {
+    throw new Error(`场景切换 ${op} 需要一个目标节点 id`);
+  }
+  return { op, id };
+}
+
+export function buildScenePacket({ node, state, canon }) {
+  const locationId = state.location ?? node.locations[0];
+  if (!node.locations.includes(locationId)) {
+    throw new Error(`场景 ${node.id} 没有地点 ${locationId}`);
+  }
+
+  const zones = node.locations.map((id) => {
+    const location = canon.locations[id];
+    if (!location) throw new Error(`场景 ${node.id} 引用了未知地点 ${id}`);
+    const zone = { id, name: location.name };
+    if (location.description) zone.description = location.description;
+    return zone;
+  });
+
+  const exits = node.locations
+    .filter((id) => id !== locationId)
+    .map((id) => ({ to: id, label: `前往${canon.locations[id].name}`, locked: false }));
+
+  const entities = (node.npcs ?? [])
+    .filter((id) => Boolean(canon.npcs[id]))
+    .map((id) => {
+      const npc = canon.npcs[id];
+      const entity = { id, name: npc.name, kind: 'npc' };
+      if (npc.detail) entity.detail = npc.detail;
+      return entity;
+    });
+
+  const activities = (node.activities ?? []).map((activity) => ({ id: activity.id, label: activity.label }));
+
+  const packet = {
+    protocol: 1,
+    sceneId: node.id,
+    scope: { kind: 'room', id: locationId },
+    mode: 'tabletop',
+    time: {
+      day: state.time.story.day,
+      phase: state.time.story.phase,
+      tick: state.time.logical.tick,
+    },
+    observer: { id: 'player', zone: locationId },
+    zones,
+    exits,
+    entities,
+    activities,
+    allowedActions: availableActions(node, state).map((action) => action.id),
+  };
+
+  assertValid(packet, scenePacketShape, `ScenePacket(${node.id})`);
+  return packet;
+}

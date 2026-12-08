@@ -1,0 +1,58 @@
+/**
+ * canon/：只读设定集。
+ *
+ * 这里只放“名词”——地点、NPC、时钟、线索。
+ * 不放剧情（剧情在 content/），不放运行时状态（状态在 NarrativeState）。
+ * AI 可以提议改 canon，但只有人能落笔（PROJECT.md §10）。
+ */
+
+export const CANON = {
+  id: 'tavern',
+  title: '酒馆的一夜',
+
+  locations: {
+    'tavern.door': {
+      name: '门口',
+      description: '雨从傍晚就没停。灯是这条街上唯一还亮着的。',
+    },
+    'tavern.bar': {
+      name: '吧台',
+      description: '烧柴的爆响压在头顶。抹布、酒渍、一盏吊得太低的灯。',
+    },
+    'tavern.corner': {
+      name: '角落',
+      description: '最里面那张桌子。桌面上有水渍，边缘起毛的纸压着一枚蜡印。',
+    },
+  },
+
+  npcs: {
+    'npc.innkeeper': {
+      name: '老板',
+      detail: '擦同一只杯子擦了半晚的人',
+    },
+    'npc.salt_merchant': {
+      name: '灰袍客人',
+      detail: '坐在靠窗那张桌子上，面前的杯子没动过',
+    },
+  },
+
+  clocks: {
+    'clock.rumor': { name: '南路的传闻', max: 4 },
+    'clock.guard': { name: '守卫的耐心', max: 4 },
+  },
+
+  clues: {
+    'clue.salt': {
+      name: '盐渍',
+      description: '灰袍客人袖口上那圈白霜似的盐渍。',
+    },
+    'clue.letter': {
+      name: '批号纸',
+      description: '角落桌上那张折过很多次的纸，盐路批号，压着一枚没干的蜡印。',
+    },
+    'clue.key': {
+      name: '铜钥匙',
+      description: '吧台底下木箱里的铜钥匙，齿口磨得发亮，拴着一小段麻绳。',
+    },
+  },
+};
