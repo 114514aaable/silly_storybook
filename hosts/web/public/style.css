@@ -24,13 +24,12 @@ body {
   font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   font-size: 14px;
   overflow: hidden;
-  min-width: 1180px;
-  min-height: 700px;
+  overflow: hidden;
 }
 
 button, input { font: inherit; color: inherit; }
 
-.app { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+.app { position: absolute; width: 1440px; height: 900px; overflow: hidden; transform-origin: top left; }
 
 .screen { position: absolute; inset: 0; }
 [hidden] { display: none !important; }
@@ -497,10 +496,13 @@ button, input { font: inherit; color: inherit; }
 body.font-lg .dialogue-inner { font-size: 18px; }
 body.font-lg .dialogue-inner .line { font-size: 14.5px; }
 
-@media (max-width: 1200px) {
-  .app { grid-template-columns: 260px minmax(0, 1fr) 360px; }
+@media (max-width: 1280px) {
+  .game-screen { grid-template-columns: 240px minmax(0, 1fr) 380px; }
   .scene-title { font-size: 34px; }
   .dialogue { width: min(560px, 62%); left: 45%; }
+  .menu-screen { grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; padding: 40px 44px; }
+  .menu-title { font-size: 48px; }
+  .menu-actions { width: 260px; }
 }
 
 .scene-watermark {
@@ -537,7 +539,7 @@ body.font-lg .dialogue-inner .line { font-size: 14.5px; }
   pointer-events: none;
 }
 
-.menu-left { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 18px; }
+.menu-left { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 18px; overflow: auto; padding-right: 6px; }
 .menu-kicker { margin: 0; font-size: 11px; letter-spacing: 0.5em; color: var(--accent); }
 .menu-title { margin: 0; font-family: var(--serif); font-size: 64px; letter-spacing: 0.12em; font-weight: 500; }
 .menu-sub { margin: -6px 0 8px; font-size: 13px; color: var(--ink-dim); letter-spacing: 0.18em; }

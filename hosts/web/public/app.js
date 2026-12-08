@@ -23,6 +23,22 @@
     offline: Boolean(window.__STORY__),
   };
 
+  // 固定 1440×900 画布：窗口多大都等比缩放，布局不重排。
+  const STAGE = { width: 1440, height: 900 };
+
+  function fitStage() {
+    const app = document.getElementById('app');
+    if (!app) return;
+    const scale = Math.min(window.innerWidth / STAGE.width, window.innerHeight / STAGE.height);
+    app.style.width = `${STAGE.width}px`;
+    app.style.height = `${STAGE.height}px`;
+    app.style.transformOrigin = 'top left';
+    app.style.transform = `scale(${scale})`;
+    app.style.left = `${Math.max(0, (window.innerWidth - STAGE.width * scale) / 2)}px`;
+    app.style.top = `${Math.max(0, (window.innerHeight - STAGE.height * scale) / 2)}px`;
+  }
+
+  window.addEventListener('resize', fitStage);
   // ------------------------------------------------------------ 工具
 
   function esc(value) {
@@ -605,6 +621,7 @@
   // ------------------------------------------------------------ 启动
 
   function boot() {
+    fitStage();
     if (state.offline) {
       applyPayload(window.__STORY__);
       bind();

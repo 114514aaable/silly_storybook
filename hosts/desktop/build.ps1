@@ -1,26 +1,19 @@
-# 构建 Storybook 桌面启动器（零依赖：用 Windows 自带的 .NET Framework 编译器）
+# 构建 WebView2 桌面壳（需要 .NET 10 SDK；WebView2 Runtime 由 Windows 自带或单独安装）
 #
 #   pwsh -File storybook/hosts/desktop/build.ps1
 #
-# 产物：storybook/hosts/desktop/Storybook.exe
-# 它只是一个启动器：需要本机有 Node.js 24+ 和 Microsoft Edge（Win10/11 自带）。
+# 产物：storybook/hosts/desktop/dist/Storybook.exe（以及同目录的运行时依赖）
 
 $ErrorActionPreference = 'Stop'
-
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+$project = Join-Path $here 'Storybook.Desktop/Storybook.Desktop.csproj'
+$out = Join-Path $here 'dist'
 
-if (-not (Test-Path -LiteralPath $csc)) {
-    throw "找不到 csc.exe（.NET Framework 4.x 缺失）：$csc"
+if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+    throw '找不到 dotnet。请安装 .NET 10 SDK。'
 }
 
-$source = Join-Path $here 'StorybookLauncher.cs'
-$output = Join-Path $here 'Storybook.exe'
+Get-Process -Name Storybook -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
-& $csc /nologo /codepage:65001 /target:winexe /out:$output /reference:System.Windows.Forms.dll /reference:System.Management.dll $source
-
-if ($LASTEXITCODE -ne 0) {
-    throw "编译失败（csc 退出码 $LASTEXITCODE）"
-}
-
-Get-Item -LiteralPath $output | Select-Object FullName, Length
+dotnet publish $project -c Release -r win-x64 --self-contained false -o $out
+Write-Host "built: $out\Storybook.exe"
