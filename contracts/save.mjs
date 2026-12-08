@@ -12,17 +12,23 @@ import { narrativeStateShape } from './state.mjs';
 
 export const SAVE_PROTOCOL = 2;
 
-export const saveMetaShape = obj({
-  id: str({ minLength: 1 }),
-  name: str({ minLength: 1 }),
-  contentId: str({ minLength: 1 }),
-  savedAt: str({ minLength: 1 }),
-  turn: num({ integer: true, min: 0 }),
-  tick: num({ integer: true, min: 0 }),
-  day: num({ integer: true, min: 1 }),
-  phase: str({ minLength: 1 }),
-  version: num({ integer: true, min: 0 }),
-});
+export const saveMetaShape = obj(
+  {
+    id: str({ minLength: 1 }),
+    name: str({ minLength: 1 }),
+    contentId: str({ minLength: 1 }),
+    savedAt: str({ minLength: 1 }),
+    turn: num({ integer: true, min: 0 }),
+    tick: num({ integer: true, min: 0 }),
+    day: num({ integer: true, min: 1 }),
+    phase: str({ minLength: 1 }),
+    version: num({ integer: true, min: 0 }),
+    // 主菜单摘要用：不用加载完整快照就能显示“上次看到哪”
+    scene: str(),
+    lastLine: str(),
+  },
+  { optional: ['scene', 'lastLine'] },
+);
 
 export const saveSnapshotShape = obj({
   protocol: literal(SAVE_PROTOCOL),
@@ -44,6 +50,9 @@ export function validateSave(snapshot) {
 }
 
 export function saveMetaOf(snapshot) {
+  const transcript = snapshot.state.transcript ?? [];
+  const last = transcript.length > 0 ? transcript[transcript.length - 1] : null;
+
   return {
     id: snapshot.id,
     name: snapshot.name,
@@ -54,5 +63,7 @@ export function saveMetaOf(snapshot) {
     day: snapshot.state.time.story.day,
     phase: snapshot.state.time.story.phase,
     version: snapshot.state.version,
+    scene: snapshot.scene,
+    lastLine: last ? String(last.text).split('\n')[0] : '',
   };
 }

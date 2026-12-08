@@ -15,6 +15,8 @@ export * from './action.mjs';
 export * from './outcome.mjs';
 export * from './event.mjs';
 export * from './save.mjs';
+export * from './story.mjs';
+export * from './menu.mjs';
 export * from './view.mjs';
 export * from './proposal.mjs';
 export * from './time.mjs';

@@ -8,104 +8,144 @@ import { createServer } from '../hosts/web/server.mjs';
 const HERE = import.meta.dirname;
 
 async function withServer(run) {
-  const saveDir = await mkdtemp(path.join(HERE, '.tmp-web-'));
-  const app = createServer({ port: 0, host: '127.0.0.1', seed: 7, saveDir });
+  const directory = await mkdtemp(path.join(HERE, '.tmp-web-'));
+  const app = createServer({
+    port: 0,
+    host: '127.0.0.1',
+    seed: 7,
+    saveDir: directory,
+    windowConfig: path.join(directory, 'window.json'),
+    allowQuit: false,
+  });
   const address = await app.listen();
   const base = `http://127.0.0.1:${address.port}`;
   try {
     await run(base, app);
   } finally {
     await new Promise((resolve) => app.server.close(resolve));
-    await rm(saveDir, { recursive: true, force: true });
+    await rm(directory, { recursive: true, force: true });
   }
 }
 
-test('Web 宿主：静态页 + bootstrap 把同一份投影交给浏览器', async () => {
+async function getJson(url) {
+  const response = await fetch(url);
+  return { status: response.status, body: await response.json() };
+}
+
+async function postJson(url, body) {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body ?? {}),
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+test('首屏是主菜单：没有进行中的故事，也没有存档', async () => {
   await withServer(async (base) => {
     const page = await fetch(`${base}/`);
     assert.equal(page.status, 200);
     const html = await page.text();
-    assert.match(html, /app\.js/);
-    assert.match(html, /游戏内选项/);
+    assert.match(html, /menuScreen/);
+    assert.match(html, /menuPrimary/);
 
-    const boot = await (await fetch(`${base}/api/bootstrap`)).json();
-    assert.equal(boot.view.sceneId, 'tavern.arrival');
-    assert.equal(boot.title, '酒馆的一夜');
-    assert.ok(boot.theme.locations['tavern.door'].accent);
-    assert.equal(boot.lastOutcome.accepted, true);
-    assert.ok(boot.lastOutcome.feedback.narration.length > 0);
+    const { body } = await getJson(`${base}/api/bootstrap`);
+    assert.equal(body.screen, 'menu');
+    assert.equal(body.view, undefined, '主菜单不该带故事视图');
+    assert.deepEqual(body.saves, []);
+    assert.equal(body.window.width, 1440);
+    assert.equal(body.window.height, 900);
+    assert.equal(body.windowPresets.length, 4);
+    assert.ok(body.theme.locations['tavern.door'].accent);
+    assert.equal(body.menu.title, '酒馆的一夜');
+    assert.equal(body.menu.continue.enabled, false);
+    assert.equal(body.menu.continue.disabledReason, '还没有存档');
+    assert.equal(body.menu.primary.find((action) => action.id === 'new').enabled, true);
+
+    const menu = await getJson(`${base}/api/menu`);
+    assert.equal(menu.body.menu.title, '酒馆的一夜');
+    assert.equal(menu.body.menu.continue.enabled, false);
   });
 });
 
-test('Web 宿主：命令走的是同一个 StoryRuntime，视图随命令变化', async () => {
+test('主菜单下发故事命令会被拒绝（app.not_in_story）', async () => {
   await withServer(async (base) => {
-    const response = await fetch(`${base}/api/command`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ command: { kind: 'choose', choiceId: 'arrival.enter' } }),
+    const { status, body } = await postJson(`${base}/api/command`, {
+      command: { kind: 'choose', choiceId: 'arrival.observe' },
     });
-    const payload = await response.json();
-    assert.equal(payload.outcome.accepted, true);
-    assert.equal(payload.outcome.next, 'tavern.rumor');
-    assert.equal(payload.view.sceneId, 'tavern.rumor');
-    assert.equal(payload.view.scene.scope.id, 'tavern.bar');
-    assert.ok(payload.view.choices.length > 0);
+    assert.equal(status, 409);
+    assert.equal(body.error.code, 'app.not_in_story');
   });
 });
 
-test('Web 宿主：拒绝的命令带回错误码，页面能显示', async () => {
+test('开始新游戏 → 故事屏；命令走同一个 StoryRuntime', async () => {
   await withServer(async (base) => {
-    const boot = await (await fetch(`${base}/api/bootstrap`)).json();
-    const stale = boot.view.version - 1;
+    const created = await postJson(`${base}/api/new`, {});
+    assert.equal(created.body.screen, 'story');
+    assert.equal(created.body.view.sceneId, 'tavern.arrival');
 
-    const response = await fetch(`${base}/api/command`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ command: { kind: 'choose', choiceId: 'arrival.observe', expectedVersion: stale } }),
+    const moved = await postJson(`${base}/api/command`, {
+      command: { kind: 'choose', choiceId: 'arrival.enter' },
     });
-    const payload = await response.json();
-    assert.equal(payload.outcome.accepted, false);
-    assert.equal(payload.outcome.error.code, 'command.stale');
-    assert.equal(payload.outcome.error.retryable, true);
+    assert.equal(moved.body.screen, 'story');
+    assert.equal(moved.body.outcome.next, 'tavern.rumor');
+    assert.equal(moved.body.view.scene.scope.id, 'tavern.bar');
   });
 });
 
-test('Web 宿主：存档 / 读档 / 重置都走 Result', async () => {
+test('存档 → 回主菜单 → 读档 / 继续，都回到同一场景', async () => {
   await withServer(async (base) => {
-    const post = (path, body) =>
-      fetch(`${base}${path}`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body ?? {}),
-      }).then((response) => response.json());
+    await postJson(`${base}/api/new`, {});
+    await postJson(`${base}/api/command`, { command: { kind: 'choose', choiceId: 'arrival.enter' } });
 
-    await post('/api/command', { command: { kind: 'choose', choiceId: 'arrival.enter' } });
+    const saved = await postJson(`${base}/api/save`, { name: 'menu-save' });
+    assert.equal(saved.body.result.ok, true);
 
-    const saved = await post('/api/save', { name: 'web-test' });
-    assert.equal(saved.result.ok, true);
-    assert.equal(saved.result.value.id, 'web-test');
+    const list = await getJson(`${base}/api/saves`);
+    assert.equal(list.body.ok, true);
+    assert.ok(list.body.value.some((meta) => meta.id === 'menu-save'));
 
-    const list = await (await fetch(`${base}/api/saves`)).json();
-    assert.equal(list.ok, true);
-    assert.ok(list.value.some((meta) => meta.id === 'web-test'));
+    const menu = await postJson(`${base}/api/menu`, {});
+    assert.equal(menu.body.screen, 'menu');
+    assert.equal(menu.body.view, undefined);
+    assert.ok(menu.body.saves.some((meta) => meta.id === 'menu-save'), '主菜单要能看到存档');
 
-    await post('/api/command', { command: { kind: 'choose', choiceId: 'rumor.go_corner' } });
-    const loaded = await post('/api/load', { name: 'web-test' });
-    assert.equal(loaded.result.ok, true);
-    assert.equal(loaded.view.sceneId, 'tavern.rumor');
-    assert.equal(loaded.view.scene.scope.id, 'tavern.bar', '读档回到存档时的地点');
+    const opened = await postJson(`${base}/api/start`, { saveId: 'menu-save' });
+    assert.equal(opened.body.screen, 'story');
+    assert.equal(opened.body.view.sceneId, 'tavern.rumor');
 
-    const reset = await post('/api/reset', {});
-    assert.equal(reset.view.sceneId, 'tavern.arrival');
-    assert.equal(reset.view.tick, 0);
+    await postJson(`${base}/api/menu`, {});
+    const menuAfter = await getJson(`${base}/api/menu`);
+    assert.equal(menuAfter.body.menu.continue.enabled, true);
+    assert.ok(menuAfter.body.menu.continue.summary.lastLine.length > 0);
+
+    const continued = await postJson(`${base}/api/start`, { saveId: 'menu-save' });
+    assert.equal(continued.body.screen, 'story');
+    assert.equal(continued.body.view.sceneId, 'tavern.rumor');
   });
 });
 
-test('Web 宿主：未知路由返回结构化错误，不是 500', async () => {
+test('窗口档位：只接受四个预设，写进 window.json', async () => {
+  await withServer(async (base, app) => {
+    const applied = await postJson(`${base}/api/window`, { width: 1600, height: 1000 });
+    assert.equal(applied.status, 200);
+    assert.deepEqual(applied.body.window, { width: 1600, height: 1000 });
+
+    const bootstrap = await getJson(`${base}/api/bootstrap`);
+    assert.equal(bootstrap.body.window.width, 1600);
+
+    const rejected = await postJson(`${base}/api/window`, { width: 1920, height: 1081 });
+    assert.equal(rejected.status, 400);
+    assert.equal(rejected.body.error.code, 'window.unsupported');
+
+    assert.ok(app.app.repository);
+  });
+});
+
+test('未知路由返回结构化错误，不是 500', async () => {
   await withServer(async (base) => {
-    const response = await fetch(`${base}/api/nope`);
-    assert.equal(response.status, 404);
-    const payload = await response.json();
-    assert.equal(payload.error.code, 'web.not_found');
+    const { status, body } = await getJson(`${base}/api/nope`);
+    assert.equal(status, 404);
+    assert.equal(body.error.code, 'web.not_found');
   });
 });

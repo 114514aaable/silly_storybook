@@ -11,7 +11,11 @@ const tavernContent = {
   id: 'tavern',
   title: '酒馆的一夜',
   canonId: CANON.id,
-  version: 1,
+  version: '0.1.0',
+  description: '雨夜，一间酒馆，三条线索，两个各怀心事的人。',
+  estimatedMinutes: 25,
+  author: 'storybook',
+  license: 'internal',
   start: START_NODE,
   nodes: NODES,
 };

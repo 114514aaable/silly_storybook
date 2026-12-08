@@ -58,6 +58,7 @@ async function main() {
   }
 
   const payload = {
+    screen: 'story',
     title: content.title,
     view: runtime.view,
     theme: buildTheme(canon),

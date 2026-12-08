@@ -20,20 +20,22 @@ html, body { height: 100%; margin: 0; }
 
 body {
   background: #05070a;
-  display: grid;
-  place-items: center;
   color: var(--ink);
   font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   font-size: 14px;
   overflow: hidden;
+  min-width: 1180px;
+  min-height: 700px;
 }
 
 button, input { font: inherit; color: inherit; }
 
-.app {
-  position: relative;
-  width: 1440px;
-  height: 900px;
+.app { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+
+.screen { position: absolute; inset: 0; }
+[hidden] { display: none !important; }
+
+.game-screen {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr) clamp(380px, 34vw, 520px);
   grid-template-rows: minmax(0, 57fr) minmax(0, 43fr);
@@ -513,3 +515,99 @@ body.font-lg .dialogue-inner .line { font-size: 14.5px; }
   user-select: none;
   letter-spacing: -0.04em;
 }
+/* ---------------------------------------------------------------- 主菜单 */
+
+.menu-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+  gap: 48px;
+  padding: 56px 64px;
+  background:
+    radial-gradient(80% 70% at 20% 40%, rgba(127, 179, 213, 0.10), transparent 60%),
+    linear-gradient(160deg, var(--bg-from), var(--bg-to));
+}
+
+.menu-glow {
+  position: absolute;
+  right: -10%;
+  top: -20%;
+  width: 60%;
+  height: 80%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.06), transparent);
+  pointer-events: none;
+}
+
+.menu-left { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 18px; }
+.menu-kicker { margin: 0; font-size: 11px; letter-spacing: 0.5em; color: var(--accent); }
+.menu-title { margin: 0; font-family: var(--serif); font-size: 64px; letter-spacing: 0.12em; font-weight: 500; }
+.menu-sub { margin: -6px 0 8px; font-size: 13px; color: var(--ink-dim); letter-spacing: 0.18em; }
+.menu-actions { display: flex; flex-direction: column; gap: 10px; width: 300px; margin-top: 18px; }
+.menu-btn {
+  text-align: left;
+  padding: 13px 18px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 15px;
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+.menu-btn:hover { border-color: var(--accent); background: rgba(255, 255, 255, 0.07); transform: translateX(3px); }
+.menu-btn.is-primary { border-color: color-mix(in srgb, var(--accent) 60%, transparent); color: var(--accent); }
+.menu-btn:disabled { opacity: 0.4; cursor: default; }
+
+.preset-block { margin-top: 26px; }
+.preset-label { font-size: 11px; letter-spacing: 0.2em; color: var(--ink-faint); }
+.preset-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.preset { padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.03); font-size: 12px; cursor: pointer; }
+.preset.is-active { border-color: var(--accent); color: var(--accent); }
+.preset-hint { margin: 8px 0 0; font-size: 11px; color: var(--ink-faint); }
+
+.menu-right {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--panel-line);
+  padding-left: 36px;
+}
+.menu-right h2 { margin: 0 0 14px; font-size: 13px; letter-spacing: 0.2em; color: var(--accent); }
+.menu-saves { overflow: auto; display: flex; flex-direction: column; gap: 2px; }
+.save-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 2px;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.07);
+}
+.save-card-title { font-family: var(--serif); font-size: 15px; }
+.save-card-meta { font-size: 11px; color: var(--ink-faint); }
+.save-card button {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: transparent;
+  border-radius: 8px;
+  padding: 5px 12px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.save-card button:hover { border-color: var(--accent); color: var(--accent); }
+.menu-empty { color: var(--ink-faint); font-size: 12px; }
+
+.menu-continue { margin-top: 22px; }
+.continue-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 380px;
+  padding: 14px 16px;
+  border: 1px solid var(--panel-line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.continue-card.is-empty { opacity: 0.6; }
+.continue-label { font-size: 11px; letter-spacing: 0.2em; color: var(--accent); }
+.continue-detail { font-family: var(--serif); font-size: 13px; line-height: 1.7; color: var(--ink-dim); }
+.menu-btn-label { display: block; }
+.menu-btn-detail { display: block; margin-top: 2px; font-size: 11px; color: var(--ink-faint); }
+.menu-secondary { margin-top: 10px; }

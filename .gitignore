@@ -11,3 +11,16 @@ tests/.tmp-*/
 
 # 本项目零依赖；留着防手滑
 node_modules/
+hosts/desktop/.diag*/
+hosts/desktop/.manual-profile/
+hosts/desktop/.edge-profile/
+hosts/desktop/window.json
+hosts/desktop/launcher*
+hosts/desktop/*.log
+tests/.probe*
+tests/.cdp-shot.png
+tests/.screen.png
+tests/.window.png
+bin/
+obj/
+dist/

@@ -70,6 +70,10 @@ internal static class Program
             return 3;
         }
 
+        int devtoolsPort = ReadPortArg(args, "--devtools");
+        int[] windowSize = ReadWindowSize();
+        Trace("window=" + windowSize[0] + "x" + windowSize[1]);
+
         int port = FindFreePort();
         Trace("port=" + port);
         Process server = StartServer(node, serverPath, repoRoot, port);
@@ -93,13 +97,13 @@ internal static class Program
             }
 
             string profile = Path.Combine(_baseDir, ".edge-profile");
-            if (!StartBrowser(edge, BuildEdgeArgs(port, profile), profile))
+            if (!StartBrowser(edge, BuildEdgeArgs(port, profile, windowSize[0], windowSize[1], devtoolsPort), profile))
             {
                 Fail("Edge 启动失败（窗口没有出现）。");
                 return 5;
             }
 
-            WaitForBrowser(profile);
+            WaitForBrowser(profile, server);
             return 0;
         }
         finally
@@ -122,41 +126,23 @@ internal static class Program
     /// </summary>
     private static bool StartBrowser(string edge, string args, string profile)
     {
-        string cmdPath = Path.Combine(Environment.SystemDirectory, "cmd.exe");
         ProcessStartInfo start = new ProcessStartInfo();
-        start.FileName = cmdPath;
-        start.Arguments = "/c start \"\" \"" + edge + "\" " + args;
+        start.FileName = edge;
+        start.Arguments = args;
         start.UseShellExecute = false;
         start.CreateNoWindow = true;
         start.RedirectStandardOutput = true;
         start.RedirectStandardError = true;
 
-        Process cmd = Process.Start(start);
-        if (cmd != null)
+        Process browser = Process.Start(start);
+        if (browser != null)
         {
-            Drain(cmd.StandardOutput);
-            Drain(cmd.StandardError);
-            cmd.WaitForExit(10000);
+            Drain(browser.StandardOutput);
+            Drain(browser.StandardError);
         }
 
         int waited = 0;
-        while (waited < 12000 && !BrowserAlive(profile))
-        {
-            Thread.Sleep(400);
-            waited += 400;
-        }
-
-        if (BrowserAlive(profile)) return true;
-
-        // 兜底：直接 ShellExecute（有的环境里 cmd/start 不转发参数）。
-        ProcessStartInfo direct = new ProcessStartInfo();
-        direct.FileName = edge;
-        direct.Arguments = args;
-        direct.UseShellExecute = true;
-        Process.Start(direct);
-
-        waited = 0;
-        while (waited < 12000 && !BrowserAlive(profile))
+        while (waited < 15000 && !BrowserAlive(profile))
         {
             Thread.Sleep(400);
             waited += 400;
@@ -164,12 +150,47 @@ internal static class Program
 
         return BrowserAlive(profile);
     }
-
-    private static void WaitForBrowser(string profile)
+    private static void WaitForBrowser(string profile, Process server)
     {
         while (BrowserAlive(profile))
         {
+            if (server != null && server.HasExited)
+            {
+                Trace("server exited; closing browser");
+                KillBrowser(profile);
+                break;
+            }
+
             Thread.Sleep(700);
+        }
+    }
+
+    private static void KillBrowser(string profile)
+    {
+        try
+        {
+            using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(
+                "SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name='msedge.exe'"))
+            {
+                foreach (ManagementObject item in searcher.Get())
+                {
+                    object commandLine = item["CommandLine"];
+                    if (commandLine == null) continue;
+                    if (commandLine.ToString().IndexOf(profile, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    try
+                    {
+                        Process.GetProcessById(Convert.ToInt32(item["ProcessId"])).Kill();
+                    }
+                    catch
+                    {
+                        // 进程可能已经退出。
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // 收拾不了就算了。
         }
     }
 
@@ -198,13 +219,73 @@ internal static class Program
 
         return false;
     }
-    private static string BuildEdgeArgs(int port, string profile)
+    private static int ReadPortArg(string[] args, string name)
+    {
+        for (int index = 0; index < args.Length - 1; index++)
+        {
+            if (string.Equals(args[index], name, StringComparison.OrdinalIgnoreCase))
+            {
+                int port;
+                if (int.TryParse(args[index + 1], out port) && port > 0 && port < 65536) return port;
+            }
+        }
+        return 0;
+    }
+
+    /// <summary>
+    /// 读 hosts/desktop/window.json（由设置页写），失败就回落到 1440×900。
+    /// 没有引入 JSON 库：只认 "width" / "height" 两个数字字段。
+    /// </summary>
+    private static int[] ReadWindowSize()
+    {
+        int[] fallback = new int[] { DesignWidth, DesignHeight };
+        try
+        {
+            string file = Path.Combine(_baseDir, "window.json");
+            if (!File.Exists(file)) return fallback;
+
+            string json = File.ReadAllText(file);
+            int width = ExtractNumber(json, "width");
+            int height = ExtractNumber(json, "height");
+
+            if (width < 1180 || height < 700 || width > 4000 || height > 3000) return fallback;
+            return new int[] { width, height };
+        }
+        catch
+        {
+            return fallback;
+        }
+    }
+
+    private static int ExtractNumber(string json, string key)
+    {
+        string pattern = "\"" + key + "\"";
+        int index = json.IndexOf(pattern, StringComparison.OrdinalIgnoreCase);
+        if (index < 0) return -1;
+
+        int colon = json.IndexOf(':', index);
+        if (colon < 0) return -1;
+
+        int start = colon + 1;
+        while (start < json.Length && char.IsWhiteSpace(json[start])) start++;
+
+        int end = start;
+        while (end < json.Length && char.IsDigit(json[end])) end++;
+        if (end == start) return -1;
+
+        int value;
+        return int.TryParse(json.Substring(start, end - start), out value) ? value : -1;
+    }
+
+    private static string BuildEdgeArgs(int port, string profile, int width, int height, int devtoolsPort)
     {
         return "--app=http://127.0.0.1:" + port + "/"
-            + " --window-size=" + (DesignWidth + 24) + "," + (DesignHeight + 56)
+            + " --window-size=" + (width + 24) + "," + (height + 56)
             + " --user-data-dir=\"" + profile + "\""
             + " --no-first-run --no-default-browser-check --disable-background-mode"
-            + " --disable-features=Translate,msEdgeSidebar";
+            + " --disable-sync"
+            + " --disable-features=Translate,msEdgeSidebar,msImplicitSignin,EdgeSyncPromo"
+            + (devtoolsPort > 0 ? " --remote-debugging-port=" + devtoolsPort : "");
     }
 
     private static Process StartServer(string node, string serverPath, string workDir, int port)

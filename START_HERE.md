@@ -29,6 +29,9 @@
 5  storybook/docs/05-回答整理-2026-12-07.md
 6  storybook/docs/06-反馈设计-从梅尔沃放置学什么.md
 7  storybook/docs/07-从RPG引擎借架构.md
+8  storybook/docs/08-UI与资产槽位.md       （只改 UI 时读）
+9  storybook/docs/09-主菜单与世界包设计.md  （做菜单/存档入口时读）
+10 storybook/docs/10-资源包机制.md          （接画师资源时读）
 ```
 
 `docs/01`–`04` 是过程稿，可以当参考，不要当最终规范。  

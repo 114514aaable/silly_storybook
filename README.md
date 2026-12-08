@@ -78,7 +78,7 @@ Storybook 只依赖纯类型，不依赖游戏实现。
 ```text
 storybook/
 ├─ START_HERE.md / PROJECT.md / AGENTS.md / PROGRESS.md / README.md
-├─ docs/                      00–08（07 = 从 RPG 引擎借架构的小抄，08 = UI 与资产槽位）
+├─ docs/                      00–10（07 = 从 RPG 引擎借架构，08 = UI 与资产槽位，09 = 主菜单，10 = 资源包）
 ├─ canon/                     只读设定集：地点 / NPC / 时钟 / 线索
 │  └─ tavern.mjs
 ├─ content/                   剧情节点（唯一一份）

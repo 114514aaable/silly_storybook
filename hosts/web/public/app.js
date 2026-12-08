@@ -1,4 +1,4 @@
-/* Storybook Web 宿主：只渲染投影、只发命令。原生 JS，无框架。 */
+/* Storybook Web 宿主：主菜单 + 游戏两屏。只渲染投影、只发命令。原生 JS，无框架。 */
 
 (function () {
   'use strict';
@@ -8,13 +8,18 @@
   const GLYPHS = { move: '走', talk: '说', search: '搜', use: '用', wait: '等', custom: '·' };
 
   const state = {
+    screen: 'menu',
     view: null,
     theme: null,
     outcome: null,
     finished: false,
     panel: 'flags',
     journal: null,
-    saves: null,
+    saves: [],
+    menu: null,
+    storyMeta: null,
+    presets: [],
+    window: null,
     offline: Boolean(window.__STORY__),
   };
 
@@ -41,7 +46,11 @@
       ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }
       : undefined);
     const payload = await response.json();
-    if (!response.ok) throw new Error(payload?.error?.message ?? `HTTP ${response.status}`);
+    if (!response.ok) {
+      const error = new Error(payload?.error?.message ?? `HTTP ${response.status}`);
+      error.code = payload?.error?.code;
+      throw error;
+    }
     return payload;
   }
 
@@ -54,27 +63,21 @@
     toastTimer = setTimeout(() => node.classList.remove('is-on'), 2600);
   }
 
-  // ------------------------------------------------------------ 固定画布
-
-  const STAGE = { width: 1440, height: 900 };
-
-  function fitStage() {
-    const scale = Math.min(window.innerWidth / STAGE.width, window.innerHeight / STAGE.height, 1);
-    const app = document.getElementById('app');
-    if (app) app.style.zoom = String(scale);
-  }
-
-  window.addEventListener('resize', fitStage);
-
   // ------------------------------------------------------------ 数据入口
 
   function applyPayload(payload) {
     if (!payload) return;
-    if (payload.view) state.view = payload.view;
+    if (payload.screen) state.screen = payload.screen;
     if (payload.theme) state.theme = payload.theme;
-    if (typeof payload.finished === 'boolean') state.finished = payload.finished;
+    if (payload.window) state.window = payload.window;
+    if (payload.windowPresets) state.presets = payload.windowPresets;
+    if (payload.saves) state.saves = payload.saves;
+    if (payload.menu) state.menu = payload.menu;
+    if (payload.storyMeta) state.storyMeta = payload.storyMeta;
+    if (payload.view) state.view = payload.view;
     if (payload.outcome) state.outcome = payload.outcome;
     else if ('lastOutcome' in payload) state.outcome = payload.lastOutcome;
+    if (typeof payload.finished === 'boolean') state.finished = payload.finished;
     if (payload.title) document.title = `${payload.title} · Storybook`;
     render();
   }
@@ -93,15 +96,188 @@
       .catch((error) => toast(`请求失败：${error.message}`));
   }
 
-  // ------------------------------------------------------------ 渲染
+  // ------------------------------------------------------------ 主题
 
   function applyTheme() {
-    const location = state.view.scene.scope.id;
-    const theme = state.theme.locations[location] ?? { from: '#12161f', to: '#1d2430', accent: '#8fa6c4' };
+    const location = state.view?.scene?.scope?.id;
+    const theme = (location && state.theme.locations[location]) || { from: '#16202b', to: '#2b3f52', accent: '#7fb3d5' };
     const root = document.documentElement.style;
     root.setProperty('--bg-from', theme.from);
     root.setProperty('--bg-to', theme.to);
     root.setProperty('--accent', theme.accent);
+  }
+
+  // ------------------------------------------------------------ 渲染入口
+
+  function render() {
+    if (!state.theme) return;
+    if (state.screen === 'menu' && !state.view) {
+      // 从游戏退回菜单：保留主题色但清掉上一局视图
+    }
+    applyTheme();
+    $('menuScreen').hidden = state.screen !== 'menu';
+    $('gameScreen').hidden = state.screen !== 'story';
+
+    if (state.screen === 'menu') renderMenu();
+    else if (state.view) renderGame();
+  }
+
+  // ------------------------------------------------------------ 主菜单
+
+  function renderMenu() {
+    const model = state.menu;
+    $('menuTitle').textContent = model?.title ?? (document.title.replace(' · Storybook', '') || '酒馆的一夜');
+    $('menuSub').textContent = model?.subtitle ?? '文字叙事 · 桌游切片';
+
+    if (model) renderMenuModel(model);
+
+    const saves = state.saves ?? [];
+
+    $('menuSaves').innerHTML = saves.length === 0
+      ? '<p class="menu-empty">还没有存档。开始新游戏后，在设置里存档。</p>'
+      : saves.map((save) => `
+          <div class="save-card">
+            <div>
+              <div class="save-card-title">${esc(save.name ?? save.id)}</div>
+              <div class="save-card-meta">第 ${save.turn} 回合 · 第 ${save.day} 天 ${esc(save.phase)} · ${esc(save.savedAt.slice(0, 19).replace('T', ' '))}</div>
+            </div>
+            <button type="button" data-open="${esc(save.id)}">读取</button>
+          </div>`).join('');
+
+    $('menuSaves').querySelectorAll('button[data-open]').forEach((button) => {
+      button.addEventListener('click', () => openSave(button.dataset.open));
+    });
+
+    renderPresets();
+  }
+
+  function menuButton(action, primary = false) {
+    const disabled = action.enabled === false;
+    const detail = action.detail ? `<span class="menu-btn-detail">${esc(action.detail)}</span>` : '';
+    const reason = disabled && action.disabledReason ? ` title="${esc(action.disabledReason)}"` : '';
+    return `<button type="button" class="menu-btn${primary ? ' is-primary' : ''}" data-action="${esc(action.id)}" ${disabled ? 'disabled' : ''}${reason}>
+      <span class="menu-btn-label">${esc(action.label)}</span>${detail}
+    </button>`;
+  }
+
+  function renderMenuModel(model) {
+    const cont = model.continue;
+    $('menuContinue').innerHTML = cont.enabled
+      ? `<div class="continue-card">
+           <span class="continue-label">继续上次</span>
+           <div class="continue-detail">${esc(cont.detail ?? '')}</div>
+           <button type="button" class="menu-btn is-primary" data-action="continue">继续</button>
+         </div>`
+      : `<div class="continue-card is-empty">
+           <span class="continue-label">继续上次</span>
+           <div class="continue-detail">${esc(cont.disabledReason ?? '还没有存档')}</div>
+         </div>`;
+
+    $('menuPrimary').innerHTML = model.primary
+      .filter((action) => action.id !== 'continue')
+      .map((action) => menuButton(action, action.id === 'new'))
+      .join('');
+
+    $('menuSecondary').innerHTML = model.secondary.map((action) => menuButton(action)).join('');
+
+    document.querySelectorAll('[data-action]').forEach((button) => {
+      button.addEventListener('click', () => handleMenuAction(button.dataset.action));
+    });
+  }
+
+  function handleMenuAction(actionId) {
+    if (state.offline) {
+      toast('静态预览：按钮不可用');
+      return;
+    }
+
+    if (actionId === 'continue') {
+      const saveId = state.menu?.continue?.summary?.saveId;
+      if (!saveId) {
+        toast('还没有存档');
+        return;
+      }
+      api('/api/start', { saveId })
+        .then((payload) => { state.journal = null; applyPayload(payload); })
+        .catch((error) => toast(`继续失败：${error.message}`));
+      return;
+    }
+
+    if (actionId === 'new') {
+      api('/api/start', {})
+        .then((payload) => { state.journal = null; applyPayload(payload); })
+        .catch((error) => toast(`开始失败：${error.message}`));
+      return;
+    }
+
+    if (actionId === 'load') { toast('在右侧选一个存档'); return; }
+    if (actionId === 'settings') { toast('设置：字号在游戏内右下角；分辨率在下方'); return; }
+    if (actionId === 'about') {
+      toast(`${state.storyMeta?.title ?? ''} v${state.storyMeta?.version ?? ''} · ${state.storyMeta?.description ?? ''}`);
+      return;
+    }
+    if (actionId === 'quit') {
+      api('/api/quit', {})
+        .catch(() => {})
+        .finally(() => {
+          toast('已退出，可以关闭窗口');
+          try { window.close(); } catch { /* 浏览器不允许就留着 */ }
+        });
+    }
+  }
+
+  function renderPresets() {
+    const presets = state.presets?.length > 0 ? state.presets : [
+      { width: 1280, height: 800 },
+      { width: 1440, height: 900 },
+      { width: 1600, height: 1000 },
+      { width: 1920, height: 1200 },
+    ];
+    const current = state.window ?? presets[1];
+
+    $('presetRow').innerHTML = presets.map((preset) => {
+      const active = preset.width === current.width && preset.height === current.height;
+      return `<button type="button" class="preset${active ? ' is-active' : ''}" data-width="${preset.width}" data-height="${preset.height}">${preset.width}×${preset.height}</button>`;
+    }).join('');
+
+    $('presetRow').querySelectorAll('button[data-width]').forEach((button) => {
+      button.addEventListener('click', () => choosePreset(Number(button.dataset.width), Number(button.dataset.height)));
+    });
+  }
+
+  function choosePreset(width, height) {
+    if (state.offline) {
+      toast('静态预览：按钮不可用');
+      return;
+    }
+    api('/api/window', { width, height })
+      .then((payload) => {
+        state.window = payload.window;
+        renderPresets();
+        toast(`下次启动用 ${payload.window.width}×${payload.window.height}`);
+      })
+      .catch((error) => toast(`切换分辨率失败：${error.message}`));
+  }
+
+  function openSave(name) {
+    if (state.offline) {
+      toast('静态预览：按钮不可用');
+      return;
+    }
+    api('/api/start', { saveId: name })
+      .then(applyPayload)
+      .catch((error) => toast(`读档失败：${error.message}`));
+  }
+
+  // ------------------------------------------------------------ 游戏
+
+  function renderGame() {
+    renderStatus();
+    renderScene();
+    renderDialogue();
+    renderBag();
+    renderChoices();
+    renderPanels();
   }
 
   function renderStatus() {
@@ -111,8 +287,7 @@
     $('logicalTick').textContent = String(view.tick);
     $('clueCount').textContent = String(view.clues.length);
 
-    const clockList = $('clockList');
-    clockList.innerHTML = view.clocks.map((clock) => {
+    $('clockList').innerHTML = view.clocks.map((clock) => {
       const color = state.theme.clocks[clock.id]?.color ?? 'var(--accent)';
       const ratio = Math.max(0, Math.min(1, clock.value / clock.max));
       const full = clock.value >= clock.max;
@@ -120,12 +295,11 @@
         <div class="clock${full ? ' is-full' : ''}" style="--clock-color:${esc(color)}">
           <span class="clock-name">${esc(clock.name)}</span>
           <span class="clock-value">${clock.value}/${clock.max}</span>
-          <span class="clock-track"><span class="clock-fill" style="width:${ratio * 100}%;background:${esc(color)};color:${esc(color)}"></span></span>
+          <span class="clock-track"><span class="clock-fill" style="width:${ratio * 100}%;background:${esc(color)}"></span></span>
         </div>`;
     }).join('');
 
-    const relationList = $('relationList');
-    relationList.innerHTML = view.relationships.length === 0
+    $('relationList').innerHTML = view.relationships.length === 0
       ? '<div class="relation"><span>关系</span><b>还没有</b></div>'
       : view.relationships.map((relation) => `
           <div class="relation"><span>${esc(relation.name)}</span><b>${relation.value >= 0 ? '+' : ''}${relation.value}</b></div>
@@ -210,7 +384,9 @@
       ? `<div class="error-line">〔${esc(outcome.error.code)}${outcome.error.retryable ? ' · 可重试' : ''}〕${esc(outcome.error.message)}</div>`
       : '';
 
-    node.innerHTML = paragraphs + feedbackLines(outcome.feedback, new Set(outcome.feedback.deltas.map((delta) => delta.reason))) + roll + error;
+    node.innerHTML = paragraphs
+      + feedbackLines(outcome.feedback, new Set(outcome.feedback.deltas.map((delta) => delta.reason)))
+      + roll + error;
     node.parentElement.scrollTop = node.parentElement.scrollHeight;
   }
 
@@ -236,25 +412,29 @@
 
   function renderChoices() {
     const { view } = state;
-    const choices = view.choices;
-    const buttons = choices.map((choice, index) => {
+    const buttons = [];
+
+    if (view.finished) {
+      buttons.push(`
+        <button type="button" class="choice" data-menu="1">
+          <span class="choice-glyph">回</span>
+          <span class="choice-label">返回主菜单</span>
+        </button>`);
+    }
+
+    view.choices.forEach((choice, index) => {
       const glyph = state.theme.actions[choice.kind] ?? GLYPHS[choice.kind] ?? '·';
       const dc = choice.check ? `<span class="choice-dc">DC ${choice.check.dc}</span>` : '';
-      return `
-        <button type="button" class="choice" data-choice="${esc(choice.id)}" data-kind="${esc(choice.kind)}" ${state.finished ? 'disabled' : ''}>
+      buttons.push(`
+        <button type="button" class="choice" data-choice="${esc(choice.id)}" ${state.finished ? 'disabled' : ''}>
           <span class="choice-glyph">${esc(glyph)}</span>
           <span class="choice-label">${esc(choice.label)}</span>
           ${dc}
           <span class="choice-key">${index + 1}</span>
-        </button>`;
+        </button>`);
     });
 
-    if (view.canWait) {
-      // 等待是常驻按钮，放在「选项」标题栏，不占列表位置。
-      $('btnWait').disabled = state.finished;
-    } else {
-      $('btnWait').disabled = true;
-    }
+    $('btnWait').disabled = !view.canWait || state.finished;
 
     if (buttons.length === 0) {
       buttons.push('<div class="line" style="opacity:.5">故事到这里，没有可以做的事了。</div>');
@@ -264,6 +444,9 @@
     list.innerHTML = buttons.join('');
     list.querySelectorAll('button[data-choice]').forEach((button) => {
       button.addEventListener('click', () => sendCommand({ kind: 'choose', choiceId: button.dataset.choice }));
+    });
+    list.querySelectorAll('button[data-menu]').forEach((button) => {
+      button.addEventListener('click', backToMenu);
     });
   }
 
@@ -276,19 +459,16 @@
     const body = $('tabBody');
 
     if (state.panel === 'flags') {
-      const flags = view.flags;
-      body.innerHTML = flags.length === 0
+      body.innerHTML = view.flags.length === 0
         ? '<div class="flag-row"><span>还没有记录</span></div>'
-        : flags.map((flag) => `<div class="flag-row"><b>${esc(flag.label)}</b><span class="flag-value">${esc(formatValue(flag.value))}</span></div>`).join('');
+        : view.flags.map((flag) => `<div class="flag-row"><b>${esc(flag.label)}</b><span class="flag-value">${esc(formatValue(flag.value))}</span></div>`).join('');
       return;
     }
 
     if (state.panel === 'clues') {
       body.innerHTML = view.clues.length === 0
         ? '<div class="flag-row"><span>还没有线索</span></div>'
-        : view.clues.map((clue) => `
-            <div class="clue-item"><b>${esc(clue.name)}</b><p>${esc(clue.description ?? '')}</p></div>
-          `).join('');
+        : view.clues.map((clue) => `<div class="clue-item"><b>${esc(clue.name)}</b><p>${esc(clue.description ?? '')}</p></div>`).join('');
       return;
     }
 
@@ -307,25 +487,11 @@
       }
       body.innerHTML = state.journal.entries.length === 0
         ? '<div class="flag-row"><span>还没有日志</span></div>'
-        : state.journal.entries.map((entry) => `
-            <div class="journal-line"><span>#${entry.turn}</span>${esc(entry.text.split('\n')[0])}</div>
-          `).join('');
+        : state.journal.entries.map((entry) => `<div class="journal-line"><span>#${entry.turn}</span>${esc(entry.text.split('\n')[0])}</div>`).join('');
       return;
     }
 
     body.innerHTML = '<div class="map-empty">地图未开放</div>';
-  }
-
-  function render() {
-    if (!state.view || !state.theme) return;
-    applyTheme();
-    renderStatus();
-    renderScene();
-    renderDialogue();
-    renderBag();
-    renderChoices();
-    renderPanels();
-    if (state.panel === 'journal') state.journal = null;
   }
 
   // ------------------------------------------------------------ 设置
@@ -334,10 +500,16 @@
     return $('saveName').value.trim();
   }
 
+  function backToMenu() {
+    if (state.offline) return;
+    api('/api/menu', {})
+      .then(applyPayload)
+      .catch((error) => toast(`返回菜单失败：${error.message}`));
+  }
+
   function refreshSaves() {
     api('/api/saves')
       .then((result) => {
-        state.saves = result;
         const list = $('saveList');
         if (!result.ok) {
           list.innerHTML = `<div>读列表失败：${esc(result.error.message)}</div>`;
@@ -348,7 +520,7 @@
           return;
         }
         list.innerHTML = result.value.map((meta) => `
-          <div>${esc(meta.id)} · 第 ${meta.turn} 回合 · 第 ${meta.day} 天 ${esc(meta.phase)}
+          <div>${esc(meta.name ?? meta.id)} · 第 ${meta.turn} 回合
             <button type="button" data-load="${esc(meta.id)}">读</button>
           </div>`).join('');
         list.querySelectorAll('button[data-load]').forEach((button) => {
@@ -367,12 +539,15 @@
         }
         state.journal = null;
         applyPayload(payload);
-        toast(`已读档：${name || saveName()}`);
+        toast('已读档');
       })
       .catch((error) => toast(`读档失败：${error.message}`));
   }
 
+  // ------------------------------------------------------------ 绑定
+
   function bind() {
+
     document.querySelectorAll('.tab').forEach((tab) => {
       tab.addEventListener('click', () => {
         state.panel = tab.dataset.panel;
@@ -381,6 +556,9 @@
         if (state.panel === 'journal') renderPanels();
       });
     });
+
+    $('btnWait').addEventListener('click', () => sendCommand({ kind: 'wait' }));
+    $('btnMenuBack').addEventListener('click', backToMenu);
 
     $('btnSave').addEventListener('click', () => {
       api('/api/save', { name: saveName() || undefined })
@@ -406,23 +584,12 @@
 
     $('btnSaves').addEventListener('click', refreshSaves);
 
-    $('btnWait').addEventListener('click', () => sendCommand({ kind: 'wait' }));
-
-    $('btnReset').addEventListener('click', () => {
-      api('/api/reset', {})
-        .then((payload) => {
-          state.journal = null;
-          applyPayload(payload);
-          toast('新开一局');
-        })
-        .catch((error) => toast(`重开失败：${error.message}`));
-    });
-
     $('btnFont').addEventListener('click', () => {
       document.body.classList.toggle('font-lg');
     });
 
     document.addEventListener('keydown', (event) => {
+      if (state.screen !== 'story') return;
       if (event.target instanceof HTMLInputElement) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key >= '1' && event.key <= '9') {
@@ -438,7 +605,6 @@
   // ------------------------------------------------------------ 启动
 
   function boot() {
-    fitStage();
     if (state.offline) {
       applyPayload(window.__STORY__);
       bind();

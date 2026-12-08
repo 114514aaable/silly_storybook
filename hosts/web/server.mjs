@@ -2,15 +2,18 @@
 /**
  * Web 宿主：零依赖 HTTP 适配器（docs/07 模式 5）。
  *
- * 浏览器只做两件事：GET 投影、POST 命令。业务全在 StoryRuntime。
- * 不 import 框架、不跑构建、不联网。
+ * 两层：
+ *   App（本文件）—— 主菜单 / 读取 / 设置 / 退出，决定"在不在故事里"
+ *   StoryRuntime  —— 故事内部的一切（打开场景、命令、存档）
+ *
+ * 浏览器只做两件事：GET 投影、POST 命令。业务全在服务端。
  *
  *   node storybook/hosts/web/server.mjs                默认 127.0.0.1:4180
  *   node storybook/hosts/web/server.mjs --port 4200 --seed 7
  */
 
 import http from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -19,10 +22,21 @@ import { loadTavern } from '../../content/loader.mjs';
 import { createStoryRuntime } from '../../runtime/bootstrap.mjs';
 import { FileSaveRepository } from '../file-save-repository.mjs';
 import { buildTheme } from './theme.mjs';
+import { buildMenuModel, buildMenuSummaries, storyMetaOf } from '../../runtime/menu.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(HERE, 'public');
 const SAVE_DIR = path.join(HERE, '.saves');
+const WINDOW_CONFIG = path.join(HERE, '..', 'desktop', 'window.json');
+
+const WINDOW_PRESETS = [
+  { width: 1280, height: 800 },
+  { width: 1440, height: 900 },
+  { width: 1600, height: 1000 },
+  { width: 1920, height: 1200 },
+];
+
+const DEFAULT_WINDOW = WINDOW_PRESETS[1];
 
 const STATIC_FILES = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
@@ -57,24 +71,92 @@ function parseArgs(argv) {
   return options;
 }
 
-function createGame(seed, saveDir = SAVE_DIR) {
-  const { canon, content } = loadTavern();
-  const repository = new FileSaveRepository(saveDir);
-  const runtime = createStoryRuntime({ canon, content, seed, repository });
-  runtime.open();
-  return { canon, content, runtime, repository, theme: buildTheme(canon) };
+// ------------------------------------------------------------------ 窗口档位
+
+async function readWindowSize(configPath = WINDOW_CONFIG) {
+  try {
+    const raw = JSON.parse(await readFile(configPath, 'utf8'));
+    const match = WINDOW_PRESETS.find((preset) => preset.width === raw.width && preset.height === raw.height);
+    return match ?? { ...DEFAULT_WINDOW };
+  } catch {
+    return { ...DEFAULT_WINDOW };
+  }
 }
 
-function gamePayload(game, extra = {}) {
+async function writeWindowSize(width, height, configPath = WINDOW_CONFIG) {
+  const match = WINDOW_PRESETS.find((preset) => preset.width === width && preset.height === height);
+  if (!match) {
+    const error = new Error(`不支持的分辨率：${width}×${height}`);
+    error.code = 'window.unsupported';
+    throw error;
+  }
+  await writeFile(configPath, `${JSON.stringify(match, null, 2)}\n`, 'utf8');
+  return match;
+}
+
+// ------------------------------------------------------------------ 应用状态
+
+function createApp(seed, saveDir = SAVE_DIR) {
+  const { canon, content } = loadTavern();
   return {
-    title: game.content.title,
-    view: game.runtime.view,
-    theme: game.theme,
-    lastOutcome: game.runtime.lastOutcome,
-    finished: game.runtime.finished,
-    ...extra,
+    canon,
+    content,
+    repository: new FileSaveRepository(saveDir),
+    theme: buildTheme(canon),
+    seed,
+    screen: 'menu',
+    runtime: null,
   };
 }
+
+function startStory(app, seed) {
+  if (Number.isInteger(seed)) app.seed = seed;
+  app.runtime = createStoryRuntime({
+    canon: app.canon,
+    content: app.content,
+    seed: app.seed,
+    repository: app.repository,
+  });
+  app.runtime.open();
+  app.screen = 'story';
+}
+
+async function appPayload(app, windowConfig = WINDOW_CONFIG, extra = {}) {
+  const window = await readWindowSize(windowConfig);
+  const saves = await app.repository.list();
+  const storyMeta = storyMetaOf(app.content);
+  const summaries = buildMenuSummaries(saves, storyMeta);
+
+  const payload = {
+    screen: app.screen,
+    title: app.content.title,
+    theme: app.theme,
+    window,
+    windowPresets: WINDOW_PRESETS,
+    saves,
+    storyMeta,
+    menu: buildMenuModel({ meta: storyMeta, summaries }),
+  };
+
+  if (app.screen === 'story' && app.runtime) {
+    payload.view = app.runtime.view;
+    payload.lastOutcome = app.runtime.lastOutcome;
+    payload.finished = app.runtime.finished;
+  }
+
+  return { ...payload, ...extra };
+}
+
+function requireStory(app) {
+  if (app.screen !== 'story' || !app.runtime) {
+    const error = new Error('当前在主菜单，没有进行中的故事。');
+    error.code = 'app.not_in_story';
+    throw error;
+  }
+  return app.runtime;
+}
+
+// ------------------------------------------------------------------ HTTP
 
 async function readJsonBody(request) {
   const chunks = [];
@@ -110,8 +192,17 @@ async function sendStatic(response, name, type) {
 }
 
 export function createServer(options = {}) {
-  const args = { port: 4180, host: '127.0.0.1', seed: 7, saveDir: SAVE_DIR, ...options };
-  let game = createGame(args.seed, args.saveDir);
+  const args = {
+    port: 4180,
+    host: '127.0.0.1',
+    seed: 7,
+    saveDir: SAVE_DIR,
+    windowConfig: WINDOW_CONFIG,
+    allowQuit: true,
+    ...options,
+  };
+
+  let app = createApp(args.seed, args.saveDir);
 
   const server = http.createServer(async (request, response) => {
     try {
@@ -129,56 +220,151 @@ export function createServer(options = {}) {
         return;
       }
 
-      // --- 只读投影 ---
+      // --- 启动时的投影 ---
       if (request.method === 'GET' && url.pathname === '/api/bootstrap') {
-        sendJson(response, 200, gamePayload(game));
+        sendJson(response, 200, await appPayload(app, args.windowConfig));
         return;
       }
 
+      // --- 主菜单 ---
+      if (request.method === 'GET' && url.pathname === '/api/menu') {
+        sendJson(response, 200, await appPayload(app, args.windowConfig));
+        return;
+      }
+
+      if (request.method === 'POST' && url.pathname === '/api/start') {
+        const body = await readJsonBody(request);
+        if (body.saveId) {
+          startStory(app);
+          const loaded = await app.runtime.load(body.saveId);
+          if (!loaded.ok) {
+            app.screen = 'menu';
+            app.runtime = null;
+            sendJson(response, 409, { error: loaded.error });
+            return;
+          }
+          sendJson(response, 200, await appPayload(app, args.windowConfig));
+          return;
+        }
+        startStory(app, Number.isInteger(body.seed) ? body.seed : undefined);
+        sendJson(response, 200, await appPayload(app, args.windowConfig));
+        return;
+      }
+
+      if (request.method === 'POST' && url.pathname === '/api/new') {
+        const body = await readJsonBody(request);
+        startStory(app, Number.isInteger(body.seed) ? body.seed : undefined);
+        sendJson(response, 200, await appPayload(app, args.windowConfig));
+        return;
+      }
+
+      if (request.method === 'POST' && url.pathname === '/api/continue') {
+        const saves = await app.repository.list();
+        if (saves.length === 0) {
+          sendJson(response, 409, {
+            error: { code: 'app.no_saves', message: '还没有存档，先开始新游戏。' },
+          });
+          return;
+        }
+        startStory(app);
+        const loaded = await app.runtime.load(saves[0].id);
+        if (!loaded.ok) {
+          app.screen = 'menu';
+          app.runtime = null;
+          sendJson(response, 409, { error: loaded.error });
+          return;
+        }
+        sendJson(response, 200, await appPayload(app, args.windowConfig));
+        return;
+      }
+
+      if (request.method === 'POST' && url.pathname === '/api/open') {
+        const body = await readJsonBody(request);
+        if (typeof body.name !== 'string' || body.name.trim() === '') {
+          sendJson(response, 400, { error: { code: 'app.bad_save_name', message: '需要一个存档名。' } });
+          return;
+        }
+        startStory(app);
+        const loaded = await app.runtime.load(body.name);
+        if (!loaded.ok) {
+          app.screen = 'menu';
+          app.runtime = null;
+          sendJson(response, 409, { error: loaded.error });
+          return;
+        }
+        sendJson(response, 200, await appPayload(app, args.windowConfig));
+        return;
+      }
+
+      if (request.method === 'POST' && url.pathname === '/api/menu') {
+        app.screen = 'menu';
+        sendJson(response, 200, await appPayload(app, args.windowConfig));
+        return;
+      }
+
+      if (request.method === 'POST' && url.pathname === '/api/quit') {
+        sendJson(response, 200, { ok: true });
+        if (args.allowQuit) {
+          setTimeout(() => process.exit(0), 120);
+        }
+        return;
+      }
+
+      // --- 窗口档位 ---
+      if (request.method === 'POST' && url.pathname === '/api/window') {
+        const body = await readJsonBody(request);
+        try {
+          const saved = await writeWindowSize(body.width, body.height, args.windowConfig);
+          sendJson(response, 200, { ok: true, window: saved });
+        } catch (error) {
+          sendJson(response, 400, { error: { code: error.code ?? 'window.bad', message: error.message } });
+        }
+        return;
+      }
+
+      // --- 故事内 ---
       if (request.method === 'GET' && url.pathname === '/api/journal') {
+        const runtime = requireStory(app);
         const limit = Number.parseInt(url.searchParams.get('limit') ?? '20', 10);
-        sendJson(response, 200, game.runtime.query({ kind: 'journal', limit: Number.isInteger(limit) ? limit : 20 }));
+        sendJson(response, 200, runtime.query({ kind: 'journal', limit: Number.isInteger(limit) ? limit : 20 }));
         return;
       }
 
       if (request.method === 'GET' && url.pathname === '/api/saves') {
-        sendJson(response, 200, await game.runtime.list());
+        sendJson(response, 200, { ok: true, value: await app.repository.list() });
         return;
       }
 
-      // --- 命令 ---
       if (request.method === 'POST' && url.pathname === '/api/command') {
+        const runtime = requireStory(app);
         const body = await readJsonBody(request);
-        const outcome = game.runtime.execute(body.command);
-        sendJson(response, 200, gamePayload(game, { outcome }));
+        const outcome = runtime.execute(body.command);
+        sendJson(response, 200, await appPayload(app, args.windowConfig, { outcome }));
         return;
       }
 
       if (request.method === 'POST' && url.pathname === '/api/save') {
+        const runtime = requireStory(app);
         const body = await readJsonBody(request);
-        const result = await game.runtime.save(body.name);
-        sendJson(response, 200, { result, view: game.runtime.view });
+        const result = await runtime.save(body.name);
+        sendJson(response, 200, { result, ...(await appPayload(app, args.windowConfig)) });
         return;
       }
 
       if (request.method === 'POST' && url.pathname === '/api/load') {
+        const runtime = requireStory(app);
         const body = await readJsonBody(request);
-        const result = await game.runtime.load(body.name);
-        sendJson(response, 200, { result, ...gamePayload(game) });
-        return;
-      }
-
-      if (request.method === 'POST' && url.pathname === '/api/reset') {
-        const body = await readJsonBody(request);
-        const seed = Number.isInteger(body.seed) ? body.seed : args.seed;
-        game = createGame(seed, args.saveDir);
-        sendJson(response, 200, gamePayload(game));
+        const result = await runtime.load(body.name);
+        sendJson(response, 200, { result, ...(await appPayload(app, args.windowConfig)) });
         return;
       }
 
       sendJson(response, 404, { error: { code: 'web.not_found', message: `没有这个路由：${url.pathname}` } });
     } catch (error) {
-      sendJson(response, 400, { error: { code: 'web.bad_request', message: error.message } });
+      const status = error.code === 'app.not_in_story' ? 409 : 400;
+      sendJson(response, status, {
+        error: { code: error.code ?? 'web.bad_request', message: error.message },
+      });
     }
   });
 
@@ -189,8 +375,8 @@ export function createServer(options = {}) {
         server.listen(args.port, args.host, () => resolve(server.address()));
       });
     },
-    get game() {
-      return game;
+    get app() {
+      return app;
     },
   };
 }
@@ -211,4 +397,4 @@ if (import.meta.main) {
   });
 }
 
-export { gamePayload, createGame };
+export { createApp, startStory, appPayload, WINDOW_PRESETS };
