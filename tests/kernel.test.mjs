@@ -19,7 +19,7 @@ import {
   loadCanon,
   loadContent,
 } from '../runtime/bootstrap.mjs';
-import { FileSaveRepository } from '../hosts/cli/save-file.mjs';
+import { FileSaveRepository } from '../hosts/file-save-repository.mjs';
 import { WIRED, act, choose, createRuntime, startStory } from './helpers.mjs';
 
 const HERE = import.meta.dirname;

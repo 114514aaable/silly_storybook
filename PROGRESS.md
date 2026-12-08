@@ -211,4 +211,59 @@
   2. M2：`NarrativePort` + `FakeActor`；提案 → 校验 → 转 `StoryCommand` → 引擎裁决，拒绝带错误码。
   3. `companionFeed` 收窄 + NPC 环境另开字段。
 
+---
+
+## 2026-12-08 · 可见 UI（按 lead 线框图）
+
+- 做了什么：
+
+  **布局**（对照 lead 手绘线框图，1440×900 实测）
+  - 左栏 300px：状态（故事时间 / 逻辑拍 / 线索数 / 时钟条 / 关系）+「游戏内选项」（属性 / 线索 / 日志 / 地图 四个页签）
+  - 中上：视图（地点色调 + 地名大字 + 水印字 + 右上 NPC 卡 + 环境小字 + 出口）
+  - 视图底部：对话气泡（叙事 + 观察 / 变化 / 风险 / 钩子 / 同伴动态 + 检定条 + 错误码），固定高度内部滚动、尖角在右下
+  - 左下：物品栏（线索卡 + 空槽）
+  - 右下：「选项」（行动按钮：字形 + 文案 + DC + 数字键）+「设置」（存档 / 读档 / 列表 / 重开 / 字号）
+  - 上下比例从线框图的 61/39 调成 **57/43**：39% 放不下 4–5 个选项按钮（写进 docs/08 的偏差表）
+  - NPC 卡改放视图右上：放左下会被对话气泡压住
+
+  **代码**
+  - `hosts/web/server.mjs`：`node:http` 零依赖；`/api/bootstrap` `/api/command` `/api/journal` `/api/saves` `/api/save` `/api/load` `/api/reset`；绑定 127.0.0.1
+  - `hosts/web/public/`：`index.html` + `style.css`（CSS Grid，无框架）+ `app.js`（只渲染投影、只发 StoryCommand）
+  - `hosts/web/theme.mjs`：地点色调 / NPC 颜色 / 时钟与线索配色 / 行动字形；带 hash 兜底，新地点不用改代码
+  - `hosts/web/snapshot.mjs`：把真实 `DialogueView` 内联成静态 HTML，用来截图验收（`preview.html` 已 ignore）
+  - `hosts/file-save-repository.mjs`：从 CLI 目录挪出来，两个宿主共用（原 `hosts/cli/save-file.mjs` 删除）
+  - `contracts/view.mjs` + `runtime/queries.mjs`：view 新增 `relationships` / `flags` / `clue.description`；`flags` 只暴露 `canon.factLabels` 里登记过的 fact，没登记的一律不进 UI
+  - `canon/tavern.mjs`：新增 `factLabels`（7 条），手工登记哪些 fact 能上 HUD
+  - `runtime/story-runtime.mjs`：补 `lastOutcome`（页面刷新后还能看到上一回合）
+
+  **交互**
+  - 点击按钮 / 键盘 `1`–`9` 选行动，`0` 或「等一拍」推进逻辑时间
+  - 拒绝的命令显示错误码（`command.stale · 可重试` 等）
+  - 存档写在 `hosts/web/.saves/`（gitignore），与 CLI 共用同一份 repository 实现
+
+- 改了哪些文件：新增 `hosts/web/**`（7 个）、`tests/web.test.mjs`、`docs/08`、`docs/images/ui-01.png`；修改 `contracts/view.mjs`、`runtime/queries.mjs`、`runtime/story-runtime.mjs`、`canon/tavern.mjs`、`hosts/cli/main.mjs`、`.gitignore`、`README.md`、`tests/*`。`storybook/` 以外零改动。
+
+- 验证命令/结果：
+  - `node --test "storybook/tests/**/*.test.mjs"` → **63 pass / 0 fail**（新增 web 宿主 5 个：静态页、命令、拒绝码、存读档/重置、404）
+  - `node storybook/hosts/web/server.mjs --port 4180` 起服务，`/api/bootstrap` 返回 `tavern.arrival` 与 4 个行动；`choose arrival.enter` → `tavern.rumor / tavern.bar`
+  - `node storybook/hosts/web/snapshot.mjs --play ...` 生成 `preview.html`，截图见 `docs/images/ui-01.png`（1440×900）
+
+- 卡点：
+  1. 视图 57% 高、79% 宽在没有美术时仍是"色块 + 水印 + NPC 卡"，视觉密度偏低；等绘画 AI 交付后会好。
+  2. 物品栏只有线索卡和空槽，真正的 items 系统还没有（契约里也没有）。
+  3. 日志页签每次切换重新拉取，没有增量。
+  4. 设置里的"字号"只是切换一档，没有持久化。
+
+- 需要人拍板：
+  1. 上下比例 57/43 是否接受（线框图是 61/39）。
+  2. NPC 卡片放右上是否接受（线框图没说位置）。
+  3. 物品栏先用线索占位，还是现在就加 items 契约。
+  4. 对话气泡要不要打字机效果（现在直接出字）。
+
+- 下一步：
+  1. 按线框图微调（比例 / 位置）后，把静态页截图与线框图做一次并排对比。
+  2. 绘画 AI 的资产进来时，按 `docs/08` §2 的语义 id 落 `storybook/assets/`，UI 不用改。
+  3. M2：`NarrativePort` + `FakeActor`。
+
+
 

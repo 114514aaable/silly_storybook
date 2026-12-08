@@ -55,4 +55,18 @@ export const CANON = {
       description: '吧台底下木箱里的铜钥匙，齿口磨得发亮，拴着一小段麻绳。',
     },
   },
+
+  /**
+   * 哪些 fact 可以出现在玩家 HUD 上（属性面板）。
+   * 没登记的一律不暴露 —— 隐藏事实不会因为 UI 而被漏出去。
+   */
+  factLabels: {
+    'fact.door_noticed': '门口',
+    'fact.door_listened': '门缝',
+    'fact.innkeeper_warm': '老板记得你',
+    'fact.crate_opened': '木箱',
+    'fact.letter_read': '批号纸',
+    'fact.left_by_backdoor': '走后门',
+    'event.guard_arrives': '守卫到了',
+  },
 };

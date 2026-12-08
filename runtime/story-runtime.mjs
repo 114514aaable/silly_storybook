@@ -54,6 +54,7 @@ export class StoryRuntime {
     this.repository = repository;
     this.events = events ?? EventLog.from([]);
     this.rng = this.#rngFor(state);
+    this.lastOutcome = null;
     this.#opened = state.turn > 0;
   }
 
@@ -112,6 +113,7 @@ export class StoryRuntime {
     this.state.version += 1;
 
     const outcome = this.#entryOutcome(node, entered);
+    this.lastOutcome = outcome;
     this.#opened = true;
     return { outcome, view: this.view };
   }
@@ -206,6 +208,7 @@ export class StoryRuntime {
     });
 
     this.#record(outcome, { kind: next ? 'enter' : 'action', actionId: definition.id, command });
+    this.lastOutcome = outcome;
     return outcome;
   }
 
@@ -311,6 +314,7 @@ export class StoryRuntime {
     this.sceneId = snapshot.scene;
     this.events = EventLog.from(snapshot.events);
     this.rng = this.#rngFor(this.state);
+    this.lastOutcome = null;
     this.#opened = true;
     return ok(this.view);
   }
@@ -418,6 +422,7 @@ export class StoryRuntime {
     });
 
     this.#record(outcome, { kind: 'advance', actionId: null, command });
+    this.lastOutcome = outcome;
     return outcome;
   }
 

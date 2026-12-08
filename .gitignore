@@ -1,5 +1,7 @@
 # 运行时产物
 hosts/cli/.saves/
+hosts/web/.saves/
+hosts/web/public/preview.html
 tests/.tmp-*/
 *.log
 

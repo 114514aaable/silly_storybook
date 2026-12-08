@@ -78,7 +78,7 @@ Storybook 只依赖纯类型，不依赖游戏实现。
 ```text
 storybook/
 ├─ START_HERE.md / PROJECT.md / AGENTS.md / PROGRESS.md / README.md
-├─ docs/                      00–07（07 = 从 RPG 引擎借架构的小抄）
+├─ docs/                      00–08（07 = 从 RPG 引擎借架构的小抄，08 = UI 与资产槽位）
 ├─ canon/                     只读设定集：地点 / NPC / 时钟 / 线索
 │  └─ tavern.mjs
 ├─ content/                   剧情节点（唯一一份）
@@ -113,9 +113,11 @@ storybook/
 │  ├─ persistence.mjs         SaveRepository 端口 + 内存实现
 │  ├─ validate.mjs            canon / content 装载期校验
 │  └─ rng.mjs                 确定性骰子
-├─ hosts/cli/                 适配器：parse / serialize，业务不在这里
-│  ├─ main.mjs / render.mjs / save-file.mjs
-└─ tests/                     58 个测试：契约 / 内核 / 场景 / 反馈 / 回放 / 架构护栏
+├─ hosts/                     适配器：parse / serialize，业务不在这里
+│  ├─ cli/                   文本宿主（main / render）
+│  ├─ web/                   可见 UI（server / theme / snapshot / public）
+│  └─ file-save-repository.mjs  两个宿主共用的文件存档实现
+└─ tests/                     63 个测试：契约 / 内核 / 场景 / 反馈 / 回放 / Web 宿主 / 架构护栏
 ```
 
 `storybook/` 是**独立 git 仓库**（自己的 `.git`），不跟父仓库的 `game/`、`tools/` 一起提交。
@@ -152,11 +154,14 @@ storybook/
 零依赖、零构建；只用 Node 24 和仓库里已有的东西。
 
 ```bash
-# 玩：看场景 → 选行动 → 看结果 → 下一拍
+# 玩：文本
 node storybook/hosts/cli/main.mjs
 
-# 跑一段固定脚本（自检 / 演示，不需要交互）
-node storybook/hosts/cli/main.mjs --demo --seed 7
+# 玩：可见 UI（本地服务，浏览器打开 http://127.0.0.1:4180/）
+node storybook/hosts/web/server.mjs --port 4180
+
+# 静态预览（不需要服务，生成一页带真实数据的 HTML，适合截图）
+node storybook/hosts/web/snapshot.mjs
 
 # 测试（只跑 storybook 的，不要跑全仓库）
 node --test "storybook/tests/**/*.test.mjs"
@@ -177,7 +182,7 @@ contracts/  纯数据 + 纯校验，没有 I/O          ← 先读这里
 canon/      只读设定集（名词）
 content/    剧情数据（唯一一份），loader 负责装载期校验
 runtime/    内核：唯一写状态的地方
-hosts/cli/  只解析命令、只渲染投影，不做规则
+hosts/      只解析命令、只渲染投影，不做规则（cli 文本 / web 可见 UI）
 tests/      契约 / 内核 / 一整局 / 反馈 / 架构护栏
 ```
 

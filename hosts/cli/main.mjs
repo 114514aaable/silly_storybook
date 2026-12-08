@@ -15,7 +15,7 @@ import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { loadTavern } from '../../content/loader.mjs';
 import { createStoryRuntime } from '../../runtime/bootstrap.mjs';
-import { FileSaveRepository } from './save-file.mjs';
+import { FileSaveRepository } from '../file-save-repository.mjs';
 import {
   renderChoices,
   renderClockBar,

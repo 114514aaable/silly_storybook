@@ -1,5 +1,5 @@
 /**
- * 文件存档仓库（CLI 适配器的一部分）。
+ * 文件存档仓库 —— 两个宿主（CLI / Web）共用的 adapter 实现。
  *
  * 借 docs/07 模式 8：runtime 不认识 fs；这里实现 PersistencePort 的文件版。
  * 一个存档写两份：
@@ -10,8 +10,8 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { saveMetaOf, validateSave } from '../../contracts/save.mjs';
-import { toJSONL } from '../../runtime/events.mjs';
+import { saveMetaOf, validateSave } from '../contracts/save.mjs';
+import { toJSONL } from '../runtime/events.mjs';
 
 export class FileSaveRepository {
   constructor(directory) {

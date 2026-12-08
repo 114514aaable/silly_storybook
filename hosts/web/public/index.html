@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>酒馆的一夜 · Storybook</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="sidebar">
+    <section class="panel status" id="statusPanel">
+      <header class="panel-head"><h2>状态</h2><span class="panel-hint" id="sceneTag"></span></header>
+      <div class="status-body">
+        <div class="time-block">
+          <div class="time-phase" id="storyPhase">黄昏</div>
+          <div class="time-day" id="storyDay">第 1 天</div>
+        </div>
+        <div class="tick-line">逻辑拍 <b id="logicalTick">0</b></div>
+        <div class="tick-line">线索 <b id="clueCount">0</b> 件</div>
+        <div class="clock-list" id="clockList"></div>
+        <div class="relation-list" id="relationList"></div>
+      </div>
+    </section>
+
+    <section class="panel panels">
+      <header class="panel-head"><h2>游戏内选项</h2></header>
+      <nav class="tabs" id="tabs">
+        <button type="button" class="tab is-active" data-panel="flags">属性</button>
+        <button type="button" class="tab" data-panel="clues">线索</button>
+        <button type="button" class="tab" data-panel="journal">日志</button>
+        <button type="button" class="tab" data-panel="map">地图</button>
+      </nav>
+      <div class="tab-body" id="tabBody"></div>
+    </section>
+  </aside>
+
+  <main class="viewport">
+    <div class="scene" id="scene">
+      <div class="scene-watermark" id="sceneWatermark"></div>
+      <div class="scene-top">
+        <span class="scene-kind" id="sceneKind">酒馆</span>
+        <span class="scene-id" id="sceneId"></span>
+      </div>
+      <h1 class="scene-title" id="sceneTitle">门口</h1>
+      <p class="scene-desc" id="sceneDesc"></p>
+      <div class="npc-row" id="npcRow"></div>
+      <div class="ambient" id="ambient"></div>
+      <div class="exits" id="exits"></div>
+    </div>
+    <div class="dialogue" id="dialogue">
+      <div class="dialogue-inner" id="dialogueInner"></div>
+    </div>
+  </main>
+
+  <section class="bag panel" id="bagPanel">
+    <header class="panel-head"><h2>物品栏</h2><span class="panel-hint" id="bagHint"></span></header>
+    <div class="slots" id="slots"></div>
+  </section>
+
+  <section class="rail">
+    <div class="panel choices">
+      <header class="panel-head">
+        <h2>选项</h2>
+        <button type="button" class="wait-pill" id="btnWait" title="什么也不做，让时间过去一拍（快捷键 0）">等一拍 · 0</button>
+      </header>
+      <div class="choice-list" id="choiceList"></div>
+    </div>
+    <div class="panel settings">
+      <header class="panel-head"><h2>设置</h2></header>
+      <div class="settings-body">
+        <label class="field"><span>存档名</span><input id="saveName" type="text" placeholder="留空自动命名" autocomplete="off" spellcheck="false"></label>
+        <div class="button-row">
+          <button type="button" id="btnSave">存档</button>
+          <button type="button" id="btnLoad">读档</button>
+          <button type="button" id="btnSaves">列表</button>
+          <button type="button" id="btnReset">重开</button>
+          <button type="button" id="btnFont">字号</button>
+        </div>
+        <div class="save-list" id="saveList"></div>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="./app.js"></script>
+</body>
+</html>

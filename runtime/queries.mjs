@@ -27,7 +27,20 @@ export function buildDialogueView({ content, canon, node, state, stack, packet, 
       value: clock.value,
       max: clock.max,
     })),
-    clues: revealedClues(state).map((id) => ({ id, name: canon.clues[id]?.name ?? id })),
+    clues: revealedClues(state).map((id) => {
+      const clue = canon.clues[id] ?? { name: id };
+      const view = { id, name: clue.name };
+      if (clue.description) view.description = clue.description;
+      return view;
+    }),
+    relationships: Object.entries(state.relationships).map(([actor, value]) => ({
+      actor,
+      name: canon.npcs[actor]?.name ?? actor,
+      value,
+    })),
+    flags: Object.entries(canon.factLabels ?? {})
+      .filter(([key]) => state.facts[key] !== undefined)
+      .map(([key, label]) => ({ key: key.replace(/^(fact|event)\./, ''), label, value: state.facts[key] })),
     choices,
     canWait: node.end !== true,
     finished,

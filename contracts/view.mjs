@@ -28,7 +28,23 @@ export const clockViewShape = obj({
   max: num({ integer: true, min: 1 }),
 });
 
-export const clueViewShape = obj({ id: str(nonEmpty), name: str(nonEmpty) });
+export const clueViewShape = obj(
+  { id: str(nonEmpty), name: str(nonEmpty), description: str() },
+  { optional: ['description'] },
+);
+
+export const relationshipViewShape = obj({
+  actor: str(nonEmpty),
+  name: str(nonEmpty),
+  value: num(),
+});
+
+/** 只放 canon.factLabels 里登记过的 fact —— 没登记的保持隐藏。 */
+export const flagViewShape = obj({
+  key: str(nonEmpty),
+  label: str(nonEmpty),
+  value: union(str(), num(), bool()),
+});
 
 export const dialogueViewShape = obj({
   protocol: literal(1),
@@ -43,6 +59,8 @@ export const dialogueViewShape = obj({
   phase: str(nonEmpty),
   clocks: arr(clockViewShape),
   clues: arr(clueViewShape),
+  relationships: arr(relationshipViewShape),
+  flags: arr(flagViewShape),
   choices: arr(choiceViewShape),
   canWait: bool(),
   finished: bool(),
