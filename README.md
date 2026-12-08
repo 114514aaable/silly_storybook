@@ -160,6 +160,12 @@ node storybook/hosts/cli/main.mjs
 # 玩：可见 UI（本地服务，浏览器打开 http://127.0.0.1:4180/）
 node storybook/hosts/web/server.mjs --port 4180
 
+# 桌面窗口（exe 启动器：起服务 + 无地址栏窗口，关窗口即退出）
+#   首次构建（用 Windows 自带的 csc，无需 npm / 安装任何东西）
+powershell -ExecutionPolicy Bypass -File storybook/hosts/desktop/build.ps1
+#   运行
+storybook\hosts\desktop\Storybook.exe
+
 # 静态预览（不需要服务，生成一页带真实数据的 HTML，适合截图）
 node storybook/hosts/web/snapshot.mjs
 

@@ -19,7 +19,9 @@
 html, body { height: 100%; margin: 0; }
 
 body {
-  background: #0a0c11;
+  background: #05070a;
+  display: grid;
+  place-items: center;
   color: var(--ink);
   font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   font-size: 14px;
@@ -29,7 +31,9 @@ body {
 button, input { font: inherit; color: inherit; }
 
 .app {
-  height: 100vh;
+  position: relative;
+  width: 1440px;
+  height: 900px;
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr) clamp(380px, 34vw, 520px);
   grid-template-rows: minmax(0, 57fr) minmax(0, 43fr);
@@ -472,7 +476,7 @@ button, input { font: inherit; color: inherit; }
 /* ---------------------------------------------------------------- 提示 */
 
 .toast {
-  position: fixed;
+  position: absolute;
   left: 50%;
   bottom: 26px;
   transform: translate(-50%, 20px);

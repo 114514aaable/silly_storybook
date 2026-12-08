@@ -54,6 +54,18 @@
     toastTimer = setTimeout(() => node.classList.remove('is-on'), 2600);
   }
 
+  // ------------------------------------------------------------ 固定画布
+
+  const STAGE = { width: 1440, height: 900 };
+
+  function fitStage() {
+    const scale = Math.min(window.innerWidth / STAGE.width, window.innerHeight / STAGE.height, 1);
+    const app = document.getElementById('app');
+    if (app) app.style.zoom = String(scale);
+  }
+
+  window.addEventListener('resize', fitStage);
+
   // ------------------------------------------------------------ 数据入口
 
   function applyPayload(payload) {
@@ -426,6 +438,7 @@
   // ------------------------------------------------------------ 启动
 
   function boot() {
+    fitStage();
     if (state.offline) {
       applyPayload(window.__STORY__);
       bind();

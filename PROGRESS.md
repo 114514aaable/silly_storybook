@@ -265,5 +265,47 @@
   2. 绘画 AI 的资产进来时，按 `docs/08` §2 的语义 id 落 `storybook/assets/`，UI 不用改。
   3. M2：`NarrativePort` + `FakeActor`。
 
+---
+
+## 2026-12-08 · 固定画布 + 桌面 exe
+
+- 做了什么：
+
+  **固定画布（根治"窗口大小影响 UI"）**
+  - `public/app.js`：`fitStage()` 按 `min(内宽/1440, 内高/900, 1)` 设 `app.style.zoom`
+  - `public/style.css`：`.app` 固定 1440×900，body 居中留边；toast 移进画布内，跟着缩放
+  - 实测 1280×800 / 1440×900 / 1920×1080 布局完全一致（小窗等比缩小、大窗居中）
+  - 踩坑记录：先用了 `transform: scale()`，因为按未缩放的布局盒居中，1280 下右侧被裁；换 `zoom` 后正确
+
+  **桌面启动器（exe）**
+  - `hosts/desktop/StorybookLauncher.cs`：找 node → 随机空闲端口起 `hosts/web/server.mjs` → 等端口 → `cmd /c start` 拉起 Edge `--app` 窗口 → 轮询带本 profile 的 msedge 进程 → 关窗口后杀 node
+  - `hosts/desktop/build.ps1`：用 Windows 自带 `csc.exe` 编译，**零 npm 依赖**，产物 `Storybook.exe`（8KB）
+  - Edge profile 用 `hosts/desktop/.edge-profile`（ignore）；日志 `launcher.log`、失败 `launcher-error.txt`
+
+- 改了哪些文件：新增 `hosts/desktop/**`（3 个）、改 `public/{index.html,app.js,style.css}`、`README.md`、`docs/08`、`.gitignore`。`storybook/` 以外零改动。
+
+- 验证命令/结果：
+  - `Storybook.exe --check` → `ok port=65256 node=C:\Program Files\nodejs\node.exe`（起服务、连通、写 check 文件、退出）
+  - 真实启动：`Storybook.exe` → 6 个 msedge（带 `.edge-profile`）+ 1 个 launcher + 1 个 node；杀掉 Edge 后 5 秒内 launcher 与 node 全部退出，无孤儿进程
+  - `node --test "storybook/tests/**/*.test.mjs"` → 63 pass（未受影响）
+  - 截图：1280×800 与 1920×1080 下画面比例一致
+
+- 卡点：
+  1. exe 不是自包含：目标机需要 Node 24+ 和 Edge；要真正单文件得走 Electron/Tauri（引入 npm 依赖或 Rust 工具链），与"零依赖"冲突。
+  2. 启动器在受限宿主里第一次跑不通，原因有两个：子进程继承 stdout 管道；`.edge-profile` 原来放 %TEMP%，被沙箱拒绝写。都修了（抽干 stdout、profile 放仓库内）。
+  3. `.edge-profile` 约 20MB，未自动清理。
+
+- 需要人拍板：
+  1. exe 是否接受"启动器 + 需要 Node"这个形态；如果要单文件分发，我再评估 Electron（会和零依赖冲突）。
+  2. `Storybook.exe` 要不要进 git（8KB）还是只留源码 + build.ps1（现在是后者）。
+  3. 固定在 1440×900 是否合适，还是想要 1600×1000。
+  4. 窗口缩放后黑边留白是否可接受（要不要改成"整页拉伸铺满"，代价是比例失真）。
+
+- 下一步：
+  1. 等你双击验收 exe。
+  2. 布局微调 / 打字机效果 / items 契约，按上一轮的拍板继续。
+  3. M2：`NarrativePort` + `FakeActor`。
+
+
 
 
