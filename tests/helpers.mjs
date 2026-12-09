@@ -3,11 +3,12 @@
  * 测试不直接 import 节点文件，避免绕过装载校验。
  */
 
-import { loadTavern } from '../content/loader.mjs';
+import { loadPack } from '../content/loader.mjs';
+import { STORY_PACKS } from '../content/catalog.mjs';
 import { createStoryRuntime } from '../runtime/bootstrap.mjs';
 import { MemorySaveRepository } from '../runtime/persistence.mjs';
 
-export const WIRED = loadTavern();
+export const WIRED = loadPack(STORY_PACKS[0]);
 
 export function createRuntime({ seed = 7, repository = null } = {}) {
   return createStoryRuntime({ ...WIRED, seed, repository });

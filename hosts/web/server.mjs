@@ -3,10 +3,8 @@
  * Web 宿主：零依赖 HTTP 适配器（docs/07 模式 5）。
  *
  * 两层：
- *   App（本文件）—— 主菜单 / 读取 / 设置 / 退出，决定"在不在故事里"
- *   StoryRuntime  —— 故事内部的一切（打开场景、命令、存档）
- *
- * 浏览器只做两件事：GET 投影、POST 命令。业务全在服务端。
+ *   App（本文件）—— 书架（故事书）/ 选书 / 存档 / 设置 / 退出，决定"在哪本书里"
+ *   StoryRuntime  —— 某本书内部的一切（打开场景、命令、存读档）
  *
  *   node storybook/hosts/web/server.mjs                默认 127.0.0.1:4180
  *   node storybook/hosts/web/server.mjs --port 4200 --seed 7
@@ -18,11 +16,11 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-import { loadTavern } from '../../content/loader.mjs';
+import { loadCatalog } from '../../content/loader.mjs';
 import { createStoryRuntime } from '../../runtime/bootstrap.mjs';
+import { buildShelfModel, storyMetaOf } from '../../runtime/menu.mjs';
 import { FileSaveRepository } from '../file-save-repository.mjs';
 import { buildTheme } from './theme.mjs';
-import { buildMenuModel, buildMenuSummaries, storyMetaOf } from '../../runtime/menu.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(HERE, 'public');
@@ -36,7 +34,7 @@ const WINDOW_PRESETS = [
   { width: 1920, height: 1200 },
 ];
 
-const DEFAULT_WINDOW = WINDOW_PRESETS[1];
+const DEFAULT_WINDOW = WINDOW_PRESETS[0];
 
 const STATIC_FILES = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
@@ -97,23 +95,50 @@ async function writeWindowSize(width, height, configPath = WINDOW_CONFIG) {
 // ------------------------------------------------------------------ 应用状态
 
 function createApp(seed, saveDir = SAVE_DIR) {
-  const { canon, content } = loadTavern();
+  const catalog = loadCatalog();
+  const packs = new Map();
+
+  for (const pack of catalog) {
+    const meta = storyMetaOf(pack.content);
+    packs.set(pack.content.id, { ...pack, meta, theme: buildTheme(pack.canon) });
+  }
+
+  const first = catalog[0];
   return {
-    canon,
-    content,
+    packs,
     repository: new FileSaveRepository(saveDir),
-    theme: buildTheme(canon),
+    theme: buildTheme(first.canon),
     seed,
     screen: 'menu',
+    contentId: null,
     runtime: null,
   };
 }
 
-function startStory(app, seed) {
+function currentPack(app) {
+  const pack = app.contentId ? app.packs.get(app.contentId) : null;
+  if (!pack) {
+    const error = new Error('没有选中的故事。');
+    error.code = 'app.no_story';
+    throw error;
+  }
+  return pack;
+}
+
+function startStory(app, contentId, seed) {
+  if (!app.packs.has(contentId)) {
+    const error = new Error(`没有这本书：${contentId}`);
+    error.code = 'app.unknown_story';
+    throw error;
+  }
+
+  const pack = app.packs.get(contentId);
   if (Number.isInteger(seed)) app.seed = seed;
+
+  app.contentId = contentId;
   app.runtime = createStoryRuntime({
-    canon: app.canon,
-    content: app.content,
+    canon: pack.canon,
+    content: pack.content,
     seed: app.seed,
     repository: app.repository,
   });
@@ -121,39 +146,47 @@ function startStory(app, seed) {
   app.screen = 'story';
 }
 
+function requireStory(app) {
+  if (app.screen !== 'story' || !app.runtime) {
+    const error = new Error('当前在书架，没有进行中的故事。');
+    error.code = 'app.not_in_story';
+    throw error;
+  }
+  return app.runtime;
+}
+
 async function appPayload(app, windowConfig = WINDOW_CONFIG, extra = {}) {
   const window = await readWindowSize(windowConfig);
   const saves = await app.repository.list();
-  const storyMeta = storyMetaOf(app.content);
-  const summaries = buildMenuSummaries(saves, storyMeta);
+
+  const savesByContent = {};
+  for (const save of saves) {
+    (savesByContent[save.contentId] ??= []).push(save);
+  }
+
+  const packs = [...app.packs.values()].map((pack) => ({ meta: pack.meta }));
 
   const payload = {
     screen: app.screen,
-    title: app.content.title,
+    title: '故事书',
     theme: app.theme,
     window,
     windowPresets: WINDOW_PRESETS,
+    menu: buildShelfModel({ packs, savesByContent }),
     saves,
-    storyMeta,
-    menu: buildMenuModel({ meta: storyMeta, summaries }),
   };
 
   if (app.screen === 'story' && app.runtime) {
+    const pack = app.packs.get(app.contentId);
+    payload.title = pack.content.title;
+    payload.theme = pack.theme;
+    payload.contentId = app.contentId;
     payload.view = app.runtime.view;
     payload.lastOutcome = app.runtime.lastOutcome;
     payload.finished = app.runtime.finished;
   }
 
   return { ...payload, ...extra };
-}
-
-function requireStory(app) {
-  if (app.screen !== 'story' || !app.runtime) {
-    const error = new Error('当前在主菜单，没有进行中的故事。');
-    error.code = 'app.not_in_story';
-    throw error;
-  }
-  return app.runtime;
 }
 
 // ------------------------------------------------------------------ HTTP
@@ -220,105 +253,59 @@ export function createServer(options = {}) {
         return;
       }
 
-      // --- 启动时的投影 ---
-      if (request.method === 'GET' && url.pathname === '/api/bootstrap') {
-        sendJson(response, 200, await appPayload(app, args.windowConfig));
-        return;
-      }
-
-      // --- 主菜单 ---
-      if (request.method === 'GET' && url.pathname === '/api/menu') {
-        sendJson(response, 200, await appPayload(app, args.windowConfig));
-        return;
-      }
-
-      if (request.method === 'POST' && url.pathname === '/api/start') {
-        const body = await readJsonBody(request);
-        if (body.saveId) {
-          startStory(app);
-          const loaded = await app.runtime.load(body.saveId);
-          if (!loaded.ok) {
-            app.screen = 'menu';
-            app.runtime = null;
-            sendJson(response, 409, { error: loaded.error });
-            return;
-          }
-          sendJson(response, 200, await appPayload(app, args.windowConfig));
-          return;
-        }
-        startStory(app, Number.isInteger(body.seed) ? body.seed : undefined);
-        sendJson(response, 200, await appPayload(app, args.windowConfig));
-        return;
-      }
-
-      if (request.method === 'POST' && url.pathname === '/api/new') {
-        const body = await readJsonBody(request);
-        startStory(app, Number.isInteger(body.seed) ? body.seed : undefined);
-        sendJson(response, 200, await appPayload(app, args.windowConfig));
-        return;
-      }
-
-      if (request.method === 'POST' && url.pathname === '/api/continue') {
-        const saves = await app.repository.list();
-        if (saves.length === 0) {
-          sendJson(response, 409, {
-            error: { code: 'app.no_saves', message: '还没有存档，先开始新游戏。' },
-          });
-          return;
-        }
-        startStory(app);
-        const loaded = await app.runtime.load(saves[0].id);
-        if (!loaded.ok) {
-          app.screen = 'menu';
-          app.runtime = null;
-          sendJson(response, 409, { error: loaded.error });
-          return;
-        }
-        sendJson(response, 200, await appPayload(app, args.windowConfig));
-        return;
-      }
-
-      if (request.method === 'POST' && url.pathname === '/api/open') {
-        const body = await readJsonBody(request);
-        if (typeof body.name !== 'string' || body.name.trim() === '') {
-          sendJson(response, 400, { error: { code: 'app.bad_save_name', message: '需要一个存档名。' } });
-          return;
-        }
-        startStory(app);
-        const loaded = await app.runtime.load(body.name);
-        if (!loaded.ok) {
-          app.screen = 'menu';
-          app.runtime = null;
-          sendJson(response, 409, { error: loaded.error });
-          return;
-        }
+      // --- 书架 ---
+      if (request.method === 'GET' && (url.pathname === '/api/bootstrap' || url.pathname === '/api/menu')) {
         sendJson(response, 200, await appPayload(app, args.windowConfig));
         return;
       }
 
       if (request.method === 'POST' && url.pathname === '/api/menu') {
         app.screen = 'menu';
+        app.contentId = null;
+        app.runtime = null;
         sendJson(response, 200, await appPayload(app, args.windowConfig));
         return;
       }
 
-      if (request.method === 'POST' && url.pathname === '/api/quit') {
-        sendJson(response, 200, { ok: true });
-        if (args.allowQuit) {
-          setTimeout(() => process.exit(0), 120);
+      // --- 开始 / 继续 / 读档 ---
+      if (request.method === 'POST' && url.pathname === '/api/start') {
+        const body = await readJsonBody(request);
+        const contentId = typeof body.contentId === 'string' && body.contentId !== '' ? body.contentId : null;
+
+        if (!contentId) {
+          sendJson(response, 400, { error: { code: 'app.no_story', message: '需要 contentId（选一本书）。' } });
+          return;
         }
+
+        try {
+          startStory(app, contentId, Number.isInteger(body.seed) ? body.seed : undefined);
+        } catch (error) {
+          sendJson(response, 404, { error: { code: error.code ?? 'app.unknown_story', message: error.message } });
+          return;
+        }
+
+        if (body.saveId) {
+          const loaded = await app.runtime.load(body.saveId);
+          if (!loaded.ok) {
+            app.screen = 'menu';
+            app.runtime = null;
+            app.contentId = null;
+            sendJson(response, 409, { error: loaded.error });
+            return;
+          }
+        }
+
+        sendJson(response, 200, await appPayload(app, args.windowConfig));
         return;
       }
 
-      // --- 窗口档位 ---
-      if (request.method === 'POST' && url.pathname === '/api/window') {
-        const body = await readJsonBody(request);
-        try {
-          const saved = await writeWindowSize(body.width, body.height, args.windowConfig);
-          sendJson(response, 200, { ok: true, window: saved });
-        } catch (error) {
-          sendJson(response, 400, { error: { code: error.code ?? 'window.bad', message: error.message } });
-        }
+      if (request.method === 'GET' && url.pathname === '/api/saves') {
+        const contentId = url.searchParams.get('contentId');
+        const saves = await app.repository.list();
+        sendJson(response, 200, {
+          ok: true,
+          value: contentId ? saves.filter((save) => save.contentId === contentId) : saves,
+        });
         return;
       }
 
@@ -327,11 +314,6 @@ export function createServer(options = {}) {
         const runtime = requireStory(app);
         const limit = Number.parseInt(url.searchParams.get('limit') ?? '20', 10);
         sendJson(response, 200, runtime.query({ kind: 'journal', limit: Number.isInteger(limit) ? limit : 20 }));
-        return;
-      }
-
-      if (request.method === 'GET' && url.pathname === '/api/saves') {
-        sendJson(response, 200, { ok: true, value: await app.repository.list() });
         return;
       }
 
@@ -359,12 +341,28 @@ export function createServer(options = {}) {
         return;
       }
 
+      // --- 设置 ---
+      if (request.method === 'POST' && url.pathname === '/api/window') {
+        const body = await readJsonBody(request);
+        try {
+          const saved = await writeWindowSize(body.width, body.height, args.windowConfig);
+          sendJson(response, 200, { ok: true, window: saved });
+        } catch (error) {
+          sendJson(response, 400, { error: { code: error.code ?? 'window.bad', message: error.message } });
+        }
+        return;
+      }
+
+      if (request.method === 'POST' && url.pathname === '/api/quit') {
+        sendJson(response, 200, { ok: true });
+        if (args.allowQuit) setTimeout(() => process.exit(0), 120);
+        return;
+      }
+
       sendJson(response, 404, { error: { code: 'web.not_found', message: `没有这个路由：${url.pathname}` } });
     } catch (error) {
       const status = error.code === 'app.not_in_story' ? 409 : 400;
-      sendJson(response, status, {
-        error: { code: error.code ?? 'web.bad_request', message: error.message },
-      });
+      sendJson(response, status, { error: { code: error.code ?? 'web.bad_request', message: error.message } });
     }
   });
 
@@ -385,8 +383,7 @@ async function main() {
   const options = parseArgs(process.argv.slice(2));
   const app = createServer(options);
   const address = await app.listen();
-  const url = `http://${address.address}:${address.port}/`;
-  console.log(`[storybook] web host: ${url}`);
+  console.log(`[storybook] web host: http://${address.address}:${address.port}/`);
   console.log(`[storybook] 存档目录: ${SAVE_DIR}`);
 }
 

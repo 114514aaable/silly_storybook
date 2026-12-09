@@ -138,33 +138,145 @@
     else if (state.view) renderGame();
   }
 
-  // ------------------------------------------------------------ 主菜单
+  // ------------------------------------------------------------ 故事书（书架）
 
   function renderMenu() {
     const model = state.menu;
-    $('menuTitle').textContent = model?.title ?? (document.title.replace(' · Storybook', '') || '酒馆的一夜');
-    $('menuSub').textContent = model?.subtitle ?? '文字叙事 · 桌游切片';
+    $('menuTitle').textContent = model?.title ?? '故事书';
+    $('menuSub').textContent = model?.subtitle ?? '选一本书';
 
-    if (model) renderMenuModel(model);
+    const pack = state.shelfBook ? (model?.packs ?? []).find((item) => item.contentId === state.shelfBook) : null;
+    $('shelf').hidden = Boolean(pack);
+    $('book').hidden = !pack;
 
-    const saves = state.saves ?? [];
+    if (pack) renderBook(pack);
+    else renderShelf(model);
 
-    $('menuSaves').innerHTML = saves.length === 0
-      ? '<p class="menu-empty">还没有存档。开始新游戏后，在设置里存档。</p>'
+    renderPresets();
+  }
+
+  function renderShelf(model) {
+    const packs = model?.packs ?? [];
+
+    $('shelf').innerHTML = packs.map((pack) => {
+      const meta = [
+        pack.estimatedMinutes ? `${pack.estimatedMinutes} 分钟` : null,
+        pack.saveCount > 0 ? `${pack.saveCount} 个存档` : '还没读过',
+      ].filter(Boolean).join(' · ');
+
+      return `
+        <button type="button" class="book-card" data-book="${esc(pack.contentId)}">
+          <span class="book-spine" aria-hidden="true"></span>
+          <span class="book-main">
+            <span class="book-title">${esc(pack.title)}</span>
+            <span class="book-desc">${esc(pack.description)}</span>
+            <span class="book-meta">${esc(meta)} · v${esc(pack.version)}</span>
+          </span>
+          <span class="book-open">打开</span>
+        </button>`;
+    }).join('');
+
+    $('shelf').querySelectorAll('button[data-book]').forEach((button) => {
+      button.addEventListener('click', () => {
+        state.shelfBook = button.dataset.book;
+        renderMenu();
+      });
+    });
+
+    $('menuSecondary').innerHTML = (model?.secondary ?? []).map((action) => menuButton(action)).join('');
+    $('menuSecondary').querySelectorAll('[data-action]').forEach((button) => {
+      button.addEventListener('click', () => handleMenuAction(button.dataset.action));
+    });
+
+    $('menuSaves').innerHTML = '';
+  }
+
+  function renderBook(pack) {
+    $('bookTitle').textContent = pack.title;
+    $('bookDesc').textContent = pack.description;
+
+    const saves = (state.saves ?? []).filter((save) => save.contentId === pack.contentId);
+    const last = pack.lastSave;
+
+    const continueDetail = last
+      ? `第 ${last.turn} 回合 · ${last.lastLine || last.chapter}`
+      : '还没有存档';
+
+    $('bookActions').innerHTML = [
+      menuButton({ id: 'continue', label: '继续', detail: continueDetail, enabled: Boolean(last) }, true),
+      menuButton({ id: 'new', label: '从头再读一遍', enabled: true }),
+      menuButton({ id: 'load', label: '读取存档', detail: `${saves.length} 个`, enabled: saves.length > 0 }),
+    ].join('');
+
+    $('bookActions').querySelectorAll('[data-action]').forEach((button) => {
+      button.addEventListener('click', () => handleBookAction(button.dataset.action, pack));
+    });
+
+    $('bookSaves').innerHTML = saves.length === 0
+      ? '<p class="book-empty">这本书还没有存档。</p>'
       : saves.map((save) => `
           <div class="save-card">
             <div>
               <div class="save-card-title">${esc(save.name ?? save.id)}</div>
-              <div class="save-card-meta">第 ${save.turn} 回合 · 第 ${save.day} 天 ${esc(save.phase)} · ${esc(save.savedAt.slice(0, 19).replace('T', ' '))}</div>
+              <div class="save-card-meta">第 ${save.turn} 回合 · 第 ${save.day} 天 ${esc(save.phase)}</div>
             </div>
             <button type="button" data-open="${esc(save.id)}">读取</button>
           </div>`).join('');
 
-    $('menuSaves').querySelectorAll('button[data-open]').forEach((button) => {
-      button.addEventListener('click', () => openSave(button.dataset.open));
+    $('bookSaves').querySelectorAll('button[data-open]').forEach((button) => {
+      button.addEventListener('click', () => startBook(pack.contentId, button.dataset.open));
     });
 
-    renderPresets();
+    $('menuSaves').innerHTML = '';
+  }
+
+  function handleBookAction(actionId, pack) {
+    if (state.offline) {
+      toast('静态预览：按钮不可用');
+      return;
+    }
+
+    if (actionId === 'continue') {
+      const saveId = pack.lastSave?.saveId;
+      if (!saveId) {
+        toast('还没有存档');
+        return;
+      }
+      startBook(pack.contentId, saveId);
+      return;
+    }
+
+    if (actionId === 'new') {
+      startBook(pack.contentId, null);
+      return;
+    }
+
+    if (actionId === 'load') toast('在下面选一个存档');
+  }
+
+  function startBook(contentId, saveId) {
+    const body = saveId ? { contentId, saveId } : { contentId };
+    api('/api/start', body)
+      .then((payload) => {
+        state.journal = null;
+        state.shelfBook = null;
+        applyPayload(payload);
+      })
+      .catch((error) => toast(`打开失败：${error.message}`));
+  }
+
+  function backToShelf() {
+    state.shelfBook = null;
+    if (state.offline || state.screen === 'menu') {
+      renderMenu();
+      return;
+    }
+    api('/api/menu', {})
+      .then((payload) => {
+        state.shelfBook = null;
+        applyPayload(payload);
+      })
+      .catch((error) => toast(`返回书架失败：${error.message}`));
   }
 
   function menuButton(action, primary = false) {
@@ -176,60 +288,15 @@
     </button>`;
   }
 
-  function renderMenuModel(model) {
-    const cont = model.continue;
-    $('menuContinue').innerHTML = cont.enabled
-      ? `<div class="continue-card">
-           <span class="continue-label">继续上次</span>
-           <div class="continue-detail">${esc(cont.detail ?? '')}</div>
-           <button type="button" class="menu-btn is-primary" data-action="continue">继续</button>
-         </div>`
-      : `<div class="continue-card is-empty">
-           <span class="continue-label">继续上次</span>
-           <div class="continue-detail">${esc(cont.disabledReason ?? '还没有存档')}</div>
-         </div>`;
-
-    $('menuPrimary').innerHTML = model.primary
-      .filter((action) => action.id !== 'continue')
-      .map((action) => menuButton(action, action.id === 'new'))
-      .join('');
-
-    $('menuSecondary').innerHTML = model.secondary.map((action) => menuButton(action)).join('');
-
-    document.querySelectorAll('[data-action]').forEach((button) => {
-      button.addEventListener('click', () => handleMenuAction(button.dataset.action));
-    });
-  }
-
   function handleMenuAction(actionId) {
     if (state.offline) {
       toast('静态预览：按钮不可用');
       return;
     }
 
-    if (actionId === 'continue') {
-      const saveId = state.menu?.continue?.summary?.saveId;
-      if (!saveId) {
-        toast('还没有存档');
-        return;
-      }
-      api('/api/start', { saveId })
-        .then((payload) => { state.journal = null; applyPayload(payload); })
-        .catch((error) => toast(`继续失败：${error.message}`));
-      return;
-    }
-
-    if (actionId === 'new') {
-      api('/api/start', {})
-        .then((payload) => { state.journal = null; applyPayload(payload); })
-        .catch((error) => toast(`开始失败：${error.message}`));
-      return;
-    }
-
-    if (actionId === 'load') { toast('在右侧选一个存档'); return; }
     if (actionId === 'settings') { toast('设置：字号在游戏内右下角；分辨率在下方'); return; }
     if (actionId === 'about') {
-      toast(`${state.storyMeta?.title ?? ''} v${state.storyMeta?.version ?? ''} · ${state.storyMeta?.description ?? ''}`);
+      toast('故事书 · 酒馆的一夜 / 灯塔的最后一夜（占位）');
       return;
     }
     if (actionId === 'quit') {
@@ -241,7 +308,6 @@
         });
     }
   }
-
   function renderPresets() {
     const presets = state.presets?.length > 0 ? state.presets : [
       { width: 1280, height: 800 },
@@ -273,16 +339,6 @@
         toast(`下次启动用 ${payload.window.width}×${payload.window.height}`);
       })
       .catch((error) => toast(`切换分辨率失败：${error.message}`));
-  }
-
-  function openSave(name) {
-    if (state.offline) {
-      toast('静态预览：按钮不可用');
-      return;
-    }
-    api('/api/start', { saveId: name })
-      .then(applyPayload)
-      .catch((error) => toast(`读档失败：${error.message}`));
   }
 
   // ------------------------------------------------------------ 游戏
@@ -462,7 +518,7 @@
       button.addEventListener('click', () => sendCommand({ kind: 'choose', choiceId: button.dataset.choice }));
     });
     list.querySelectorAll('button[data-menu]').forEach((button) => {
-      button.addEventListener('click', backToMenu);
+      button.addEventListener('click', backToShelf);
     });
   }
 
@@ -516,13 +572,6 @@
     return $('saveName').value.trim();
   }
 
-  function backToMenu() {
-    if (state.offline) return;
-    api('/api/menu', {})
-      .then(applyPayload)
-      .catch((error) => toast(`返回菜单失败：${error.message}`));
-  }
-
   function refreshSaves() {
     api('/api/saves')
       .then((result) => {
@@ -574,7 +623,12 @@
     });
 
     $('btnWait').addEventListener('click', () => sendCommand({ kind: 'wait' }));
-    $('btnMenuBack').addEventListener('click', backToMenu);
+
+    $('bookBack').addEventListener('click', () => {
+      state.shelfBook = null;
+      renderMenu();
+    });
+    $('btnMenuBack').addEventListener('click', backToShelf);
 
     $('btnSave').addEventListener('click', () => {
       api('/api/save', { name: saveName() || undefined })

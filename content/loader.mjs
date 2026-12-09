@@ -5,8 +5,7 @@
  * 宿主和测试都走这里，不直接 import 节点文件——写错只会在装载期炸。
  */
 
-import { CANON } from '../canon/tavern.mjs';
-import tavernContent from './tavern/index.mjs';
+import { STORY_PACKS } from './catalog.mjs';
 import { validateCanon, validateContent } from '../runtime/validate.mjs';
 
 export function loadCanon(canon) {
@@ -17,8 +16,14 @@ export function loadContent(content, canon) {
   return validateContent(content, canon);
 }
 
-export function loadTavern() {
-  const canon = loadCanon(CANON);
-  const content = loadContent(tavernContent, canon);
+/** 装载一个故事包：canon + content 都校验，返回同一个对象。 */
+export function loadPack(pack) {
+  const canon = loadCanon(pack.canon);
+  const content = loadContent(pack.content, canon);
   return { canon, content };
+}
+
+/** 装载整本书架。 */
+export function loadCatalog(packs = STORY_PACKS) {
+  return packs.map(loadPack);
 }

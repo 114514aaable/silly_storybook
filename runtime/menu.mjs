@@ -1,8 +1,8 @@
 /**
- * 主菜单模型：纯函数（docs/09 §5.1）。
+ * 书架模型：纯函数（docs/09 §5.1 的扩展版）。
  *
- * 输入：StoryMeta + SaveMeta 列表
- * 输出：MenuModel（纯数据，可单测，不读 DOM、不调 API、不加载完整存档）
+ * 输入：故事包元数据 + 按书分组的存档摘要
+ * 输出：MenuModel（书架）——纯数据，可单测，不读 DOM、不调 API、不打开完整存档
  */
 
 import { assertValid } from '../contracts/schema.mjs';
@@ -27,62 +27,58 @@ export function storyMetaOf(content) {
   return meta;
 }
 
-/**
- * SaveMeta[] → MenuSaveSummary[]（按 updatedAt 倒序）。
- * 只用每条摘要里已有的字段，不打开 SaveSnapshot。
- */
+/** 一条存档 → 菜单摘要（不打开完整快照）。 */
+export function summaryOf(save, storyMeta) {
+  return {
+    saveId: save.id,
+    contentId: save.contentId,
+    storyTitle: storyMeta.title,
+    chapter: save.scene ?? '',
+    lastLine: save.lastLine ?? '',
+    updatedAt: save.savedAt,
+    turn: save.turn,
+    day: save.day,
+    phase: save.phase,
+    version: save.version,
+  };
+}
+
+/** SaveMeta[] → MenuSaveSummary[]（按 updatedAt 倒序）。 */
 export function buildMenuSummaries(saveMetas, storyMeta) {
   return saveMetas
-    .map((save) => ({
-      saveId: save.id,
-      contentId: save.contentId,
-      storyTitle: storyMeta.title,
-      chapter: save.scene ?? '',
-      lastLine: save.lastLine ?? '',
-      updatedAt: save.savedAt,
-      turn: save.turn,
-      day: save.day,
-      phase: save.phase,
-      version: save.version,
-    }))
+    .map((save) => summaryOf(save, storyMeta))
     .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
 }
 
-function detailOf(summary) {
-  const parts = [summary.storyTitle];
-  if (summary.chapter) parts.push(summary.chapter);
-  if (summary.lastLine) parts.push(`“${summary.lastLine}”`);
-  return parts.join(' · ');
-}
-
 /**
- * @param {{ meta: object, summaries: object[] }} input
+ * @param {{ packs: object[], savesByContent?: Record<string, object[]>, title?: string, subtitle?: string }} input
  * @returns {object} MenuModel
  */
-export function buildMenuModel({ meta, summaries }) {
-  const sorted = [...summaries].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
-  const latest = sorted.length > 0 ? sorted[0] : null;
+export function buildShelfModel({ packs, savesByContent = {}, title = '故事书', subtitle }) {
+  const entries = packs.map(({ meta }) => {
+    const saves = (savesByContent[meta.contentId] ?? [])
+      .slice()
+      .sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
 
-  const continueAction = latest
-    ? { id: 'continue', label: '继续', detail: detailOf(latest), enabled: true, summary: latest }
-    : { id: 'continue', label: '继续', enabled: false, disabledReason: '还没有存档' };
+    const entry = {
+      contentId: meta.contentId,
+      title: meta.title,
+      description: meta.description ?? '',
+      version: meta.version,
+      saveCount: saves.length,
+    };
 
-  // primary 里的“继续”是按钮形状（MenuAction），不带 summary；summary 只在 model.continue 上。
-  const continueButton = latest
-    ? { id: 'continue', label: '继续', detail: detailOf(latest), enabled: true }
-    : { id: 'continue', label: '继续', enabled: false, disabledReason: '还没有存档' };
+    if (meta.estimatedMinutes) entry.estimatedMinutes = meta.estimatedMinutes;
+    if (meta.coverAsset) entry.coverAsset = meta.coverAsset;
+    if (saves.length > 0) entry.lastSave = summaryOf(saves[0], meta);
 
-  const newAction = { id: 'new', label: '开始新故事', enabled: true };
-
-  const loadAction = sorted.length > 0
-    ? { id: 'load', label: '读取存档', enabled: true, detail: `${sorted.length} 个存档` }
-    : { id: 'load', label: '读取存档', enabled: false, disabledReason: '还没有存档' };
+    return entry;
+  });
 
   const model = {
-    title: meta.title,
-    subtitle: meta.description,
-    continue: continueAction,
-    primary: [continueButton, newAction, loadAction],
+    title,
+    subtitle,
+    packs: entries,
     secondary: [
       { id: 'settings', label: '设置', enabled: true },
       { id: 'about', label: '关于', enabled: true },

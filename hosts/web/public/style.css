@@ -637,3 +637,36 @@ body.font-lg .dialogue-inner .line { font-size: 14.5px; }
 .menu-btn-label { display: block; }
 .menu-btn-detail { display: block; margin-top: 2px; font-size: 11px; color: var(--ink-faint); }
 .menu-secondary { margin-top: 10px; }
+
+/* ---------------------------------------------------------------- 书架 */
+
+.shelf { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; max-width: 640px; }
+
+.book-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--panel-line);
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+.book-card:hover { border-color: var(--accent); background: rgba(255, 255, 255, 0.06); transform: translateX(3px); }
+.book-spine { width: 6px; height: 46px; border-radius: 3px; background: var(--accent); opacity: 0.8; flex: none; }
+.book-main { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.book-title { font-family: var(--serif); font-size: 20px; }
+.book-desc { font-size: 12px; color: var(--ink-dim); }
+.book-meta { font-size: 11px; color: var(--ink-faint); letter-spacing: 0.06em; }
+.book-open { font-size: 12px; color: var(--accent); border: 1px solid rgba(127, 179, 213, 0.4); border-radius: 99px; padding: 4px 12px; flex: none; }
+
+.book { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; max-width: 640px; }
+.book-back { align-self: flex-start; background: none; border: 0; color: var(--ink-dim); font-size: 12px; cursor: pointer; padding: 0; }
+.book-back:hover { color: var(--accent); }
+.book-title2 { font-family: var(--serif); font-size: 30px; margin: 0; }
+.book-actions { display: flex; flex-direction: column; gap: 8px; max-width: 400px; }
+.book-saves { display: flex; flex-direction: column; gap: 2px; max-height: 200px; overflow: auto; }
+.book-empty { color: var(--ink-faint); font-size: 12px; }

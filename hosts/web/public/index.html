@@ -15,11 +15,19 @@
     <div class="menu-glow"></div>
     <div class="menu-left">
       <p class="menu-kicker">STORYBOOK</p>
-      <h1 class="menu-title" id="menuTitle">酒馆的一夜</h1>
-      <p class="menu-sub" id="menuSub">文字叙事 · 桌游切片</p>
+      <h1 class="menu-title" id="menuTitle">故事书</h1>
+      <p class="menu-sub" id="menuSub">选一本书</p>
 
-      <div class="menu-continue" id="menuContinue"></div>
-      <div class="menu-actions" id="menuPrimary"></div>
+      <div class="shelf" id="shelf"></div>
+
+      <div class="book" id="book" hidden>
+        <button type="button" class="book-back" id="bookBack">← 返回书架</button>
+        <h2 class="book-title" id="bookTitle"></h2>
+        <p class="book-desc" id="bookDesc"></p>
+        <div class="book-actions" id="bookActions"></div>
+        <div class="book-saves" id="bookSaves"></div>
+      </div>
+
       <div class="menu-actions menu-secondary" id="menuSecondary"></div>
 
       <div class="preset-block">

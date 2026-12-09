@@ -13,7 +13,8 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-import { loadTavern } from '../../content/loader.mjs';
+import { loadPack } from '../../content/loader.mjs';
+import { STORY_PACKS } from '../../content/catalog.mjs';
 import { createStoryRuntime } from '../../runtime/bootstrap.mjs';
 import { buildTheme } from './theme.mjs';
 
@@ -23,7 +24,7 @@ const PUBLIC = path.join(HERE, 'public');
 const DEFAULT_PLAY = ['arrival.observe', 'arrival.enter'];
 
 function parseArgs(argv) {
-  const options = { seed: 7, play: DEFAULT_PLAY, out: path.join(PUBLIC, 'preview.html') };
+  const options = { seed: 7, play: DEFAULT_PLAY, content: 'tavern', out: path.join(PUBLIC, 'preview.html') };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === '--seed') {
@@ -34,6 +35,9 @@ function parseArgs(argv) {
         .split(',')
         .map((id) => id.trim())
         .filter(Boolean);
+      index += 1;
+    } else if (arg === '--content') {
+      options.content = String(argv[index + 1] ?? 'tavern');
       index += 1;
     } else if (arg === '--out') {
       options.out = path.resolve(argv[index + 1] ?? '');
@@ -47,7 +51,8 @@ function parseArgs(argv) {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
-  const { canon, content } = loadTavern();
+  const pack = STORY_PACKS.find((item) => item.content.id === options.content) ?? STORY_PACKS[0];
+  const { canon, content } = loadPack(pack);
   const runtime = createStoryRuntime({ canon, content, seed: options.seed });
   runtime.open();
 
