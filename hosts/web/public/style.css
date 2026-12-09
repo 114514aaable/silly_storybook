@@ -29,7 +29,34 @@ body {
 
 button, input { font: inherit; color: inherit; }
 
-.app { position: absolute; width: 1440px; height: 900px; overflow: hidden; transform-origin: top left; }
+/* 背景层：铺满窗口，跟窗口一起拉伸；UI 不参与 */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(120% 90% at 70% 0%, rgba(255, 255, 255, 0.10), transparent 60%),
+    linear-gradient(160deg, var(--bg-from), var(--bg-to));
+  transition: background 420ms ease;
+}
+.backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(90% 70% at 50% 40%, transparent 40%, rgba(0, 0, 0, 0.42) 100%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.02) 0 1px, transparent 1px 3px);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+/* UI 层：固定 1440×900 画布，只做等比缩放 */
+.app {
+  position: absolute;
+  width: 1440px;
+  height: 900px;
+  overflow: hidden;
+  transform-origin: top left;
+}
 
 .screen { position: absolute; inset: 0; }
 [hidden] { display: none !important; }
@@ -174,10 +201,7 @@ button, input { font: inherit; color: inherit; }
   position: absolute;
   inset: 0;
   padding: 26px 30px;
-  background:
-    radial-gradient(120% 90% at 70% 0%, rgba(255, 255, 255, 0.10), transparent 60%),
-    linear-gradient(160deg, var(--bg-from), var(--bg-to));
-  transition: background 420ms ease;
+  background: transparent;
 }
 
 .scene::after {

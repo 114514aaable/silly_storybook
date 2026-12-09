@@ -29,7 +29,7 @@
   function fitStage() {
     const app = document.getElementById('app');
     if (!app) return;
-    const scale = Math.min(window.innerWidth / STAGE.width, window.innerHeight / STAGE.height);
+    const scale = Math.min(1, window.innerWidth / STAGE.width, window.innerHeight / STAGE.height);
     app.style.width = `${STAGE.width}px`;
     app.style.height = `${STAGE.height}px`;
     app.style.transformOrigin = 'top left';

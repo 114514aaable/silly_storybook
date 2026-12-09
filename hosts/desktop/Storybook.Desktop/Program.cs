@@ -94,6 +94,20 @@ internal static class Program
                 settings.AreDevToolsEnabled = true;
                 settings.IsZoomControlEnabled = false;
 
+                web.CoreWebView2.NavigationCompleted += async (_, _) =>
+                {
+                    try
+                    {
+                        string probe = await web.CoreWebView2.ExecuteScriptAsync(
+                            "JSON.stringify({w:innerWidth,h:innerHeight,dpr:devicePixelRatio,app:(()=>{const r=document.getElementById('app').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})(),right:(()=>{const el=document.querySelector('.menu-right');if(!el)return null;const r=el.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,display:getComputedStyle(el).display}})(),cols:getComputedStyle(document.querySelector('.menu-screen')).gridTemplateColumns})");
+                        File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "viewport.log"), probe + Environment.NewLine);
+                    }
+                    catch (Exception error)
+                    {
+                        File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "viewport.log"), "probe failed: " + error.Message + Environment.NewLine);
+                    }
+                };
+
                 web.CoreWebView2.Navigate($"http://127.0.0.1:{port}/");
             }
             catch (Exception error)
