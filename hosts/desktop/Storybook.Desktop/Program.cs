@@ -12,24 +12,24 @@ namespace Storybook.Desktop;
 /// <summary>
 /// Storybook 桌面壳（WebView2）。
 ///
-/// 只做三件事：
-///   1. 找 node.exe，后台启动 hosts/web/server.mjs（随机空闲端口）；
+///   1. 找 node.exe，起 hosts/web/server.mjs（随机空闲端口）；
 ///   2. 等 /api/menu 返回 200；
-///   3. 开一个 WinForms 窗口，把 WebView2 指到本地页面；关窗口杀 node。
+///   3. 开一个窗口（默认 1280×800，可缩放），WebView2 指到本地页面；
+///   4. 关窗口时把当前大小写回 window.json，并杀掉 node。
 ///
-/// 页面里的主菜单/游戏页/分辨率自适应都在 Web 侧，壳不掺和业务。
+/// 页面自己负责“背景铺满窗口 + UI 固定 1440×900 等比缩放”，壳不管布局。
 /// </summary>
 internal static class Program
 {
-    private const int DefaultWidth = 1440;
-    private const int DefaultHeight = 900;
-    private const int MinWidth = 1180;
-    private const int MinHeight = 700;
+    private const int DefaultWidth = 1280;
+    private const int DefaultHeight = 800;
+    private const int MinWidth = 1024;
+    private const int MinHeight = 640;
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(2) };
 
     [STAThread]
-    private static void Main(string[] args)
+    private static void Main()
     {
         ApplicationConfiguration.Initialize();
 
@@ -47,16 +47,17 @@ internal static class Program
     {
         string repoRoot = FindRepoRoot(AppContext.BaseDirectory);
         string serverPath = Path.Combine(repoRoot, "hosts", "web", "server.mjs");
+        string desktopDir = Path.Combine(repoRoot, "hosts", "desktop");
         string nodePath = FindNode();
 
-        (int width, int height) = ReadWindowSize(Path.Combine(repoRoot, "hosts", "desktop"));
+        (int width, int height) = ReadWindowSize(desktopDir);
         int port = FindFreePort();
 
         Process server = StartServer(nodePath, serverPath, repoRoot, port);
         try
         {
             WaitForServer(port, TimeSpan.FromSeconds(25));
-            Application.Run(CreateWindow(port, width, height, server));
+            Application.Run(CreateWindow(port, width, height, server, desktopDir));
         }
         finally
         {
@@ -66,13 +67,13 @@ internal static class Program
 
     // ------------------------------------------------------------ 窗口
 
-    private static Form CreateWindow(int port, int width, int height, Process server)
+    private static Form CreateWindow(int port, int width, int height, Process server, string desktopDir)
     {
         Form form = new()
         {
             Text = "酒馆的一夜",
             StartPosition = FormStartPosition.CenterScreen,
-            WindowState = FormWindowState.Maximized,
+            MinimumSize = new Size(MinWidth, MinHeight),
             BackColor = Color.FromArgb(8, 10, 14),
         };
 
@@ -81,9 +82,11 @@ internal static class Program
 
         form.Shown += async (_, _) =>
         {
+            // MinimumSize 只挡“拉太小”，不负责“默认多大”——这里给一个初始尺寸。
+            ApplyDefaultBounds(form, width, height);
+
             try
             {
-
                 string userData = Path.Combine(AppContext.BaseDirectory, ".webview2");
                 CoreWebView2Environment environment = await CoreWebView2Environment.CreateAsync(null, userData);
                 await web.EnsureCoreWebView2Async(environment);
@@ -94,20 +97,6 @@ internal static class Program
                 settings.AreDevToolsEnabled = true;
                 settings.IsZoomControlEnabled = false;
 
-                web.CoreWebView2.NavigationCompleted += async (_, _) =>
-                {
-                    try
-                    {
-                        string probe = await web.CoreWebView2.ExecuteScriptAsync(
-                            "JSON.stringify({w:innerWidth,h:innerHeight,dpr:devicePixelRatio,app:(()=>{const r=document.getElementById('app').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})(),right:(()=>{const el=document.querySelector('.menu-right');if(!el)return null;const r=el.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,display:getComputedStyle(el).display}})(),cols:getComputedStyle(document.querySelector('.menu-screen')).gridTemplateColumns})");
-                        File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "viewport.log"), probe + Environment.NewLine);
-                    }
-                    catch (Exception error)
-                    {
-                        File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "viewport.log"), "probe failed: " + error.Message + Environment.NewLine);
-                    }
-                };
-
                 web.CoreWebView2.Navigate($"http://127.0.0.1:{port}/");
             }
             catch (Exception error)
@@ -117,9 +106,50 @@ internal static class Program
             }
         };
 
-        form.FormClosed += (_, _) => KillQuietly(server);
+        form.FormClosed += (_, _) =>
+        {
+            SaveWindowSize(desktopDir, form);
+            KillQuietly(server);
+        };
 
         return form;
+    }
+
+    private static void ApplyDefaultBounds(Form form, int width, int height)
+    {
+        // width/height 是逻辑像素；WinForms 的 Bounds 走物理像素，按 DPI 换算一次。
+        float scale = GetDpiForWindow(form.Handle) / 96f;
+        Rectangle work = Screen.FromControl(form).WorkingArea;
+
+        int targetWidth = Math.Clamp((int)Math.Round(width * scale), MinWidth, Math.Max(MinWidth, work.Width - 80));
+        int targetHeight = Math.Clamp((int)Math.Round(height * scale), MinHeight, Math.Max(MinHeight, work.Height - 80));
+
+        form.Bounds = new Rectangle(
+            work.Left + ((work.Width - targetWidth) / 2),
+            work.Top + ((work.Height - targetHeight) / 2),
+            targetWidth,
+            targetHeight);
+    }
+
+    private static void SaveWindowSize(string desktopDir, Form form)
+    {
+        try
+        {
+            Rectangle bounds = form.WindowState == FormWindowState.Normal ? form.Bounds : form.RestoreBounds;
+            if (bounds.Width < MinWidth || bounds.Height < MinHeight) return;
+
+            // 存回逻辑像素，下次 ApplyDefaultBounds 再乘回去。
+            float scale = GetDpiForWindow(form.Handle) / 96f;
+            int logicalWidth = (int)Math.Round(bounds.Width / scale);
+            int logicalHeight = (int)Math.Round(bounds.Height / scale);
+
+            string json = $"{{\n  \"width\": {logicalWidth},\n  \"height\": {logicalHeight}\n}}\n";
+            File.WriteAllText(Path.Combine(desktopDir, "window.json"), json);
+        }
+        catch
+        {
+            // 记不住大小不影响使用。
+        }
     }
 
     // ------------------------------------------------------------ 服务
@@ -152,7 +182,11 @@ internal static class Program
         {
             try
             {
-                using HttpResponseMessage response = Http.GetAsync($"http://127.0.0.1:{port}/api/menu").GetAwaiter().GetResult();
+                using HttpResponseMessage response = Http
+                    .GetAsync($"http://127.0.0.1:{port}/api/menu")
+                    .GetAwaiter()
+                    .GetResult();
+
                 if (response.IsSuccessStatusCode) return;
             }
             catch (Exception error)
@@ -170,8 +204,14 @@ internal static class Program
     {
         Thread thread = new(() =>
         {
-            try { reader.ReadToEnd(); }
-            catch { /* 进程退出时读失败是正常的 */ }
+            try
+            {
+                reader.ReadToEnd();
+            }
+            catch
+            {
+                // 进程结束时读失败是正常的。
+            }
         })
         {
             IsBackground = true,
@@ -232,7 +272,7 @@ internal static class Program
                 }
                 catch
                 {
-                    // 忽略非法 PATH 项
+                    // 忽略非法 PATH 项。
                 }
             }
         }
