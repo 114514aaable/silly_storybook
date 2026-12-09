@@ -1,26 +1,25 @@
 # 运行时产物
 hosts/cli/.saves/
 hosts/web/.saves/
-hosts/desktop/.edge-profile/
-hosts/desktop/*.exe
-hosts/desktop/launcher-*.txt
-hosts/desktop/launcher.log
 hosts/web/public/preview.html
-tests/.tmp-*/
-*.log
-
-# 本项目零依赖；留着防手滑
-node_modules/
+hosts/web/public/.menu-preview.html
+hosts/desktop/.edge-profile/
 hosts/desktop/.diag*/
 hosts/desktop/.manual-profile/
-hosts/desktop/.edge-profile/
+hosts/desktop/.webview2-shot.png
 hosts/desktop/window.json
 hosts/desktop/launcher*
+hosts/desktop/*.exe
 hosts/desktop/*.log
+tests/.tmp-*/
 tests/.probe*
 tests/.cdp-shot.png
 tests/.screen.png
 tests/.window.png
+*.log
+
+# 构建产物
 bin/
 obj/
 dist/
+node_modules/

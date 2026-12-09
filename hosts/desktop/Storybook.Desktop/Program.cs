@@ -97,6 +97,19 @@ internal static class Program
                 settings.AreDevToolsEnabled = true;
                 settings.IsZoomControlEnabled = false;
 
+                web.CoreWebView2.NavigationCompleted += (_, completed) =>
+                {
+                    if (completed.IsSuccess) return;
+
+                    form.Text = "酒馆的一夜 · 加载失败";
+                    MessageBox.Show(
+                        $"页面加载失败：{completed.WebErrorStatus}\n\n本地服务地址：http://127.0.0.1:{port}/\n" +
+                        "如果反复出现，把这个错误码发给我。",
+                        "Storybook",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
+                };
+
                 web.CoreWebView2.Navigate($"http://127.0.0.1:{port}/");
             }
             catch (Exception error)
