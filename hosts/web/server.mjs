@@ -35,9 +35,12 @@ const PACK_CATALOG = [
 async function readSettings(configPath = SETTINGS_PATH) {
   try {
     const raw = JSON.parse(await readFile(configPath, 'utf8'));
-    return { enabledPacks: Array.isArray(raw.enabledPacks) ? raw.enabledPacks : PACK_CATALOG.map((pack) => pack.id) };
+    return {
+      enabledPacks: Array.isArray(raw.enabledPacks) ? raw.enabledPacks : PACK_CATALOG.map((pack) => pack.id),
+      ui: { font: 'md', motion: true, ...(raw.ui ?? {}) },
+    };
   } catch {
-    return { enabledPacks: PACK_CATALOG.map((pack) => pack.id) };
+    return { enabledPacks: PACK_CATALOG.map((pack) => pack.id), ui: { font: 'md', motion: true } };
   }
 }
 
@@ -136,6 +139,7 @@ function createApp(seed, saveDir = SAVE_DIR) {
     seed,
     screen: 'menu',
     enabledPacks: PACK_CATALOG.map((pack) => pack.id),
+    ui: { font: 'md', motion: true },
     contentId: null,
     runtime: null,
   };
@@ -209,6 +213,7 @@ async function appPayload(app, windowConfig = WINDOW_CONFIG, extra = {}) {
     windowPresets: WINDOW_PRESETS,
     menu: buildShelfModel({ packs, savesByContent }),
     packs: PACK_CATALOG.map((pack) => ({ ...pack, enabled: app.enabledPacks.includes(pack.id) })),
+    settings: { ui: app.ui },
     saves,
   };
 
@@ -391,6 +396,14 @@ export function createServer(options = {}) {
         return;
       }
 
+      if (request.method === 'POST' && url.pathname === '/api/settings') {
+        const body = await readJsonBody(request);
+        app.ui = { ...app.ui, ...(body.ui ?? {}) };
+        await writeSettings({ enabledPacks: app.enabledPacks, ui: app.ui }, args.settingsConfig);
+        sendJson(response, 200, await appPayload(app, args.windowConfig));
+        return;
+      }
+
       if (request.method === 'POST' && url.pathname === '/api/packs') {
         const body = await readJsonBody(request);
         const known = PACK_CATALOG.some((pack) => pack.id === body.id);
@@ -422,7 +435,9 @@ export function createServer(options = {}) {
   return {
     server,
     async listen() {
-      app.enabledPacks = (await readSettings(args.settingsConfig)).enabledPacks;
+      const settings = await readSettings(args.settingsConfig);
+      app.enabledPacks = settings.enabledPacks;
+      app.ui = settings.ui;
       return new Promise((resolve) => {
         server.listen(args.port, args.host, () => resolve(server.address()));
       });

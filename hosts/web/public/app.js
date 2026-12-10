@@ -16,6 +16,7 @@
     activity: null,
     page: 'main',
     packs: [],
+    ui: { font: 'md', motion: true },
     panel: 'flags',
     journal: null,
     saves: [],
@@ -94,6 +95,8 @@
     if (payload.menu) state.menu = payload.menu;
     if (payload.packs) state.packs = payload.packs;
     if (payload.page) state.page = payload.page;
+    if (payload.settings?.ui) state.ui = { ...state.ui, ...payload.settings.ui };
+    applyUi();
     if (payload.storyMeta) state.storyMeta = payload.storyMeta;
     if (payload.view) state.view = payload.view;
     if (payload.outcome) state.outcome = payload.outcome;
@@ -247,7 +250,7 @@
     $('book').hidden = page !== 'book';
     $('packsPage').hidden = page !== 'packs';
     $('settingsPage').hidden = page !== 'settings';
-    $('presetBlock').hidden = page !== 'settings';
+
 
     if (page === 'main') renderMain();
     if (page === 'shelf') renderShelf(model);
@@ -318,11 +321,51 @@
   }
 
   function renderSettings() {
-    $('settingsPage').innerHTML = `
-      <p class="settings-hint">窗口分辨率在下方，下次启动生效。</p>
+    const ui = state.ui ?? { font: 'md', motion: true };
+    const page = $('settingsPage');
+
+    page.innerHTML = `
+      <p class="settings-hint">窗口分辨率（下次启动生效）</p>
+      <div id="settingsPresets"></div>
+      <p class="settings-hint">正文字号</p>
+      <div class="seg" id="fontRow"></div>
+      <p class="settings-hint">动效</p>
+      <div class="seg" id="motionRow"></div>
       <button type="button" class="menu-btn" data-back>← 返回主菜单</button>`;
 
-    $('settingsPage').querySelector('[data-back]').addEventListener('click', () => go('main'));
+    $('settingsPresets').appendChild($('presetBlock'));
+    renderPresets();
+
+    const fonts = [['sm', '小'], ['md', '中'], ['lg', '大']];
+    $('fontRow').innerHTML = fonts
+      .map(([id, label]) => `<button type="button" class="seg-btn${ui.font === id ? ' is-on' : ''}" data-font="${id}">${label}</button>`)
+      .join('');
+    $('fontRow').querySelectorAll('[data-font]').forEach((button) => {
+      button.addEventListener('click', () => saveUi({ font: button.dataset.font }));
+    });
+
+    $('motionRow').innerHTML = [[true, '开'], [false, '关']]
+      .map(([value, label]) => `<button type="button" class="seg-btn${ui.motion === value ? ' is-on' : ''}" data-motion="${value}">${label}</button>`)
+      .join('');
+    $('motionRow').querySelectorAll('[data-motion]').forEach((button) => {
+      button.addEventListener('click', () => saveUi({ motion: button.dataset.motion === 'true' }));
+    });
+
+    page.querySelector('[data-back]').addEventListener('click', () => go('main'));
+  }
+
+  function saveUi(patch) {
+    if (state.offline) return;
+    api('/api/settings', { ui: patch })
+      .then(applyPayload)
+      .catch((error) => toast(`保存失败：${error.message}`));
+  }
+
+  function applyUi() {
+    const ui = state.ui ?? {};
+    document.body.classList.toggle('font-sm', ui.font === 'sm');
+    document.body.classList.toggle('font-lg', ui.font === 'lg');
+    document.body.classList.toggle('reduce-motion', ui.motion === false);
   }
 
   function renderShelf(model) {

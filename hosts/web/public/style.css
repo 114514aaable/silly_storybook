@@ -799,3 +799,24 @@ body.font-lg .dialogue-inner .line { font-size: 14.5px; }
 .pack-state { font-size: 11px; color: var(--ink-faint); flex: none; }
 
 .settings-hint { margin: 0 0 6px; font-size: 12px; color: var(--ink-dim); }
+/* ---------------------------------------------------------------- 设置页分段按钮 */
+
+.seg { display: flex; gap: 8px; }
+.seg-btn {
+  min-width: 64px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid var(--panel-line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink-dim);
+  font-size: 13px;
+  cursor: pointer;
+}
+.seg-btn.is-on { border-color: var(--accent); color: var(--ink); background: rgba(127, 179, 213, 0.12); }
+
+body.font-sm .dialogue-inner { font-size: 14px; }
+body.font-sm .dialogue-inner .line { font-size: 13px; }
+body.font-lg .dialogue-inner { font-size: 18px; }
+body.font-lg .dialogue-inner .line { font-size: 14.5px; }
+
+body.reduce-motion * { transition: none !important; animation: none !important; }
