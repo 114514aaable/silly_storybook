@@ -58,5 +58,6 @@ export function createStoryRuntime(input = {}) {
     rules: buildRules(canon),
     storyteller: buildStoryteller(content),
     repository: input.repository ?? null,
+    activityPacks: input.activityPacks ?? [],
   });
 }

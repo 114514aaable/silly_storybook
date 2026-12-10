@@ -85,6 +85,11 @@ export function validateEffect(effect, where = 'effect') {
       requireInteger(effect.day, `${where}.day`, { min: 1 });
       if (!PHASES.includes(effect.phase)) fail(`${where}.phase: 期望 ${PHASES.join(' / ')}`);
       break;
+    case 'item.add':
+    case 'item.consume':
+      requireString(effect.id, `${where}.id`);
+      if (effect.count !== undefined) requireInteger(effect.count, `${where}.count`, { min: 1 });
+      break;
     default:
       fail(`${where}: 未处理的 effect.op ${op}`);
   }
@@ -189,6 +194,24 @@ function applyOne(state, effect) {
           reason: effect.note,
           op: effect.op,
         },
+      };
+    }
+
+    case 'item.add': {
+      const before = state.inventory[effect.id] ?? 0;
+      state.inventory[effect.id] = before + (effect.count ?? 1);
+      return {
+        observation: effect.note,
+        delta: deltaOf(effect, effect.label ?? effect.id, before, state.inventory[effect.id]),
+      };
+    }
+
+    case 'item.consume': {
+      const before = state.inventory[effect.id] ?? 0;
+      state.inventory[effect.id] = Math.max(0, before - (effect.count ?? 1));
+      return {
+        observation: effect.note,
+        delta: deltaOf(effect, effect.label ?? effect.id, before, state.inventory[effect.id]),
       };
     }
 

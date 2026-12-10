@@ -7,7 +7,7 @@
  * 两者之间只有 runtime/commands.mjs 里的一个适配函数，不搞第二套权威。
  */
 
-import { literal, num, obj, oneOf, str, union } from './schema.mjs';
+import { any, literal, num, obj, oneOf, str, union } from './schema.mjs';
 
 const nonEmpty = { minLength: 1 };
 const version = num({ integer: true, min: 0 });
@@ -32,12 +32,26 @@ export const talkCommandShape = obj({ kind: literal('talk'), npcId: str(nonEmpty
 export const useCommandShape = obj({ kind: literal('use'), targetId: str(nonEmpty), expectedVersion: version }, expectedVersion);
 export const waitCommandShape = obj({ kind: literal('wait'), expectedVersion: version }, expectedVersion);
 
+export const activityStepCommandShape = obj(
+  {
+    kind: literal('activity.step'),
+    actionId: str(nonEmpty),
+    params: any(),
+    expectedVersion: version,
+  },
+  { optional: ['params', 'expectedVersion'] },
+);
+
+export const activityExitCommandShape = obj({ kind: literal('activity.exit'), expectedVersion: version }, expectedVersion);
+
 export const storyCommandShape = union(
   chooseCommandShape,
   moveCommandShape,
   talkCommandShape,
   useCommandShape,
   waitCommandShape,
+  activityStepCommandShape,
+  activityExitCommandShape,
 );
 
-export const storyCommandKinds = Object.freeze(['choose', 'move', 'talk', 'use', 'wait']);
+export const storyCommandKinds = Object.freeze(['choose', 'move', 'talk', 'use', 'wait', 'activity.step', 'activity.exit']);

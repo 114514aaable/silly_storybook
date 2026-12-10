@@ -6,7 +6,7 @@
  * 时间拆成 logical（引擎拍）和 story（叙事日历），见 contracts/time.mjs。
  */
 
-import { arr, assertValid, bool, literal, num, obj, oneOf, record, str, union } from './schema.mjs';
+import { any, arr, assertValid, bool, literal, num, obj, oneOf, record, str, union } from './schema.mjs';
 import { PHASES } from './time.mjs';
 import { createTime } from './time.mjs';
 
@@ -51,8 +51,10 @@ export const narrativeStateShape = obj({
   knowledge: record(arr(str({ minLength: 1 }))),
   relationships: record(num()),
   visited: arr(str({ minLength: 1 })),
+  inventory: record(num()),
+  activity: any({ nullable: true }),
   transcript: arr(transcriptEntryShape),
-});
+}, { optional: ['inventory', 'activity'] });
 
 export function createNarrativeState({ seed = 1, clockMax = {}, location = null } = {}) {
   const clocks = {};
@@ -75,6 +77,8 @@ export function createNarrativeState({ seed = 1, clockMax = {}, location = null 
     knowledge: {},
     relationships: {},
     visited: [],
+    inventory: {},
+    activity: null,
     transcript: [],
   };
 

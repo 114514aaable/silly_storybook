@@ -23,6 +23,7 @@ import { parseCommand, resolveCommand } from './commands.mjs';
 import { buildDialogueView, inspectEntity, journalOf } from './queries.mjs';
 import { EventLog } from './events.mjs';
 import { createRng } from './rng.mjs';
+import { ActivityHost } from './activity-host.mjs';
 
 function toChoice(action) {
   const choice = { id: action.id, label: action.label, kind: action.kind };
@@ -41,7 +42,7 @@ function replaySafe(command) {
 export class StoryRuntime {
   #opened;
 
-  constructor({ canon, content, state, stack, registry, rules, storyteller, repository = null, events = null, sceneId = null }) {
+  constructor({ canon, content, state, stack, registry, rules, storyteller, repository = null, events = null, sceneId = null, activityPacks = [] }) {
     this.canon = canon;
     this.content = content;
     /** 只由本类写；宿主请用 view / query。 */
@@ -54,6 +55,12 @@ export class StoryRuntime {
     this.repository = repository;
     this.events = events ?? EventLog.from([]);
     this.rng = this.#rngFor(state);
+    this.activities = new ActivityHost({
+      packs: activityPacks,
+      state: this.state,
+      roll: () => this.rng.d10(),
+      applyEffects: (effects) => applyNarrativeEffects(this.state, effects),
+    });
     this.lastOutcome = null;
     this.#opened = state.turn > 0;
   }
@@ -131,6 +138,18 @@ export class StoryRuntime {
 
     const versionReject = this.#checkVersion(command.expectedVersion, command);
     if (versionReject) return versionReject;
+
+    // --- 活动：进行中时，叙事命令一律拒绝，只能走 activity.step / activity.exit
+    if (command.kind === 'activity.step') return this.#activityStep(command);
+    if (command.kind === 'activity.exit') return this.#activityExit(command);
+    if (this.activities.active) {
+      return this.#reject(
+        gameError(ERROR_CODES.COMMAND_UNAVAILABLE, '正在活动中，先完成或退出活动。', {
+          hint: '发送 activity.step 或 activity.exit。',
+        }),
+        { command },
+      );
+    }
 
     if (command.kind === 'wait') return this.#advanceTurn(command);
 
@@ -212,9 +231,94 @@ export class StoryRuntime {
     return outcome;
   }
 
+  // ------------------------------------------------------------ 活动
+
+  get activityView() {
+    return this.activities.view;
+  }
+
+  startActivity(packId, params = {}) {
+    const view = this.activities.start(packId, params);
+    this.#passTime(1);
+    this.state.turn += 1;
+    this.state.version += 1;
+
+    const outcome = this.#composeOutcome({
+      narration: `进入活动：${packId}`,
+      observations: [],
+      deltas: [],
+      hooks: [],
+      risks: [],
+      patches: [],
+      node: this.node,
+      next: null,
+      roll: null,
+    });
+
+    this.lastOutcome = outcome;
+    return { outcome, activity: view };
+  }
+
+  #activityStep(command) {
+    let result;
+    try {
+      result = this.activities.step(command.actionId, command.params ?? {});
+    } catch (error) {
+      return this.#reject(gameError(ERROR_CODES.COMMAND_INVALID, `活动动作失败：${error.message}`), { command });
+    }
+
+    this.#passTime(1);
+    this.state.turn += 1;
+    this.state.version += 1;
+
+    const narration = result.result?.message ?? result.observations[0] ?? '你继续着手上的事。';
+    const risks = [...result.applied.risks];
+    if (result.result && result.result.success === false) risks.push(result.result.message);
+
+    const outcome = this.#composeOutcome({
+      narration,
+      observations: [...result.observations, ...result.applied.observations, '你继续着手上的事。'],
+      deltas: result.applied.deltas,
+      hooks: result.hooks,
+      risks,
+      patches: result.applied.patches,
+      node: this.node,
+      next: null,
+      roll: null,
+    });
+
+    this.#record(outcome, { kind: 'action', actionId: command.actionId, command });
+    this.lastOutcome = outcome;
+    return outcome;
+  }
+
+  #activityExit(command) {
+    if (!this.activities.exit()) {
+      return this.#reject(gameError(ERROR_CODES.COMMAND_UNAVAILABLE, '当前没有进行中的活动。'), { command });
+    }
+
+    this.state.turn += 1;
+    this.state.version += 1;
+
+    const outcome = this.#composeOutcome({
+      narration: '你退出了手上的事。',
+      observations: ['你停下手里的活。'],
+      deltas: [],
+      hooks: [],
+      risks: [],
+      patches: [],
+      node: this.node,
+      next: null,
+      roll: null,
+    });
+
+    this.#record(outcome, { kind: 'action', actionId: 'activity.exit', command });
+    this.lastOutcome = outcome;
+    return outcome;
+  }
+
   /** 玩家主动推进时间（PROJECT.md §2.6）：没有行动，就让一拍过去。 */
-  advanceTime(options = {}) {
-    const versionReject = this.#checkVersion(options.expectedVersion, { kind: 'wait' });
+  advanceTime(options = {}) {    const versionReject = this.#checkVersion(options.expectedVersion, { kind: 'wait' });
     if (versionReject) return versionReject;
     return this.#advanceTurn({ kind: 'wait' });
   }

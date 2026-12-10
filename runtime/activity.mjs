@@ -132,6 +132,14 @@ export function createActivity(pack, options = {}) {
       }));
     },
 
+    snapshot() {
+      return structuredClone(state);
+    },
+
+    restore(data) {
+      Object.assign(state, structuredClone(data));
+    },
+
     select(slotId) {
       if (selected.has(slotId)) selected.delete(slotId);
       else selected.add(slotId);
