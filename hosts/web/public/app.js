@@ -596,11 +596,11 @@
         </div>`;
     }).join('');
 
-    $('relationList').innerHTML = view.relationships.length === 0
-      ? '<div class="relation"><span>关系</span><b>还没有</b></div>'
-      : view.relationships.map((relation) => `
-          <div class="relation"><span>${esc(relation.name)}</span><b>${relation.value >= 0 ? '+' : ''}${relation.value}</b></div>
-        `).join('');
+    const relationBox = $('relationList');
+    if (relationBox) {
+      relationBox.innerHTML = '';
+      if (relationBox.parentElement) relationBox.parentElement.hidden = true;
+    }
   }
 
   function currentZone() {
