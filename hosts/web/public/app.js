@@ -93,6 +93,7 @@
     if (payload.saves) state.saves = payload.saves;
     if (payload.menu) state.menu = payload.menu;
     if (payload.packs) state.packs = payload.packs;
+    if (payload.page) state.page = payload.page;
     if (payload.storyMeta) state.storyMeta = payload.storyMeta;
     if (payload.view) state.view = payload.view;
     if (payload.outcome) state.outcome = payload.outcome;
@@ -317,7 +318,11 @@
   }
 
   function renderSettings() {
-    $('settingsPage').insertAdjacentHTML('afterbegin', '<p class="settings-hint">窗口分辨率在下方，下次启动生效。</p>');
+    $('settingsPage').innerHTML = `
+      <p class="settings-hint">窗口分辨率在下方，下次启动生效。</p>
+      <button type="button" class="menu-btn" data-back>← 返回主菜单</button>`;
+
+    $('settingsPage').querySelector('[data-back]').addEventListener('click', () => go('main'));
   }
 
   function renderShelf(model) {

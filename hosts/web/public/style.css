@@ -763,3 +763,39 @@ body.font-lg .dialogue-inner .line { font-size: 14.5px; }
   background: radial-gradient(70% 70% at 35% 25%, rgba(255,255,255,.18), rgba(20,26,36,.9));
   box-shadow: 0 6px 18px rgba(0,0,0,.45);
 }
+/* ---------------------------------------------------------------- 玩法包 / 设置页 */
+
+.packs, .settings { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; max-width: 660px; }
+
+.pack-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--panel-line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ink);
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+.pack-card:hover { border-color: var(--accent); background: rgba(255,255,255,.07); }
+.pack-card.is-on { border-color: rgba(127, 179, 213, 0.5); }
+
+.pack-main { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 0; }
+.pack-title { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.pack-kind {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  border: 1px solid rgba(127, 179, 213, 0.4);
+  border-radius: 99px;
+  padding: 1px 8px;
+}
+.pack-desc { font-size: 12px; color: var(--ink-dim); }
+.pack-state { font-size: 11px; color: var(--ink-faint); flex: none; }
+
+.settings-hint { margin: 0 0 6px; font-size: 12px; color: var(--ink-dim); }
