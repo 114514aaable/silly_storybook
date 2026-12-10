@@ -34,6 +34,7 @@ export const CANON = {
       detail: '擦同一只杯子擦了半晚的人',
       slots: {
         relation: { label: '关系', type: 'number', min: -5, max: 5, initial: 0, widget: 'bar' },
+        keyLent: { label: '钥匙', type: 'bool', initial: false, widget: 'square' },
       },
     },
     'npc.salt_merchant': {

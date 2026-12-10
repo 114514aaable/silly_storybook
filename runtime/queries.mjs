@@ -38,6 +38,10 @@ export function buildDialogueView({ content, canon, node, state, stack, packet, 
       name: canon.npcs[actor]?.name ?? actor,
       value,
     })),
+    inventory: Object.entries(state.inventory ?? {})
+      .filter(([, count]) => count > 0)
+      .map(([id, count]) => ({ id, name: id.replace(/^item\./, ''), count })),
+
     entities: [
       ...Object.entries(canon.locations ?? {}).map(([id, entity]) => ({ id, kind: 'location', entity })),
       ...Object.entries(canon.npcs ?? {}).map(([id, entity]) => ({ id, kind: 'npc', entity })),

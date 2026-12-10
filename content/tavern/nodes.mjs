@@ -173,7 +173,12 @@ export const NODES = {
         npcId: 'npc.innkeeper',
         label: '向老板要一把钥匙',
         at: ['tavern.bar'],
-        when: { entityAtLeast: { entity: 'npc.innkeeper', key: 'relation', value: 2 } },
+        when: {
+          all: [
+            { entityAtLeast: { entity: 'npc.innkeeper', key: 'relation', value: 2 } },
+            { entityEquals: { entity: 'npc.innkeeper', key: 'keyLent', value: false } },
+          ],
+        },
         narration: '你把空杯推回去：“后头那扇门，能借把钥匙吗？”',
         effects: [
           {
@@ -181,6 +186,14 @@ export const NODES = {
             id: 'item.bronze_key',
             label: '铜钥匙',
             note: '他从围裙里摸出一把铜钥匙，放在台面上。',
+          },
+          {
+            op: 'entity.set',
+            entity: 'npc.innkeeper',
+            key: 'keyLent',
+            value: true,
+            label: '钥匙',
+            note: '他把钥匙给了你，只此一次。',
           },
         ],
         observations: ['钥匙是温的，像是刚从口袋掏出来。'],

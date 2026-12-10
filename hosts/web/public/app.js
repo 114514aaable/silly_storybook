@@ -756,7 +756,17 @@
           <span class="slot-desc">${esc(clue.description ?? '')}</span>
         </div>`);
     }
-    const empty = Math.max(0, 5 - view.clues.length);
+    for (const item of view.inventory ?? []) {
+      slots.push(`
+        <div class="slot is-item" style="--slot-color:#c9a86a">
+          <span class="slot-swatch"></span>
+          <span class="slot-name">${esc(item.name)}</span>
+          <span class="slot-desc">×${item.count}</span>
+        </div>`);
+    }
+
+    const filled = view.clues.length + (view.inventory?.length ?? 0);
+    const empty = Math.max(0, 5 - filled);
     for (let index = 0; index < empty; index += 1) {
       slots.push('<div class="slot is-empty">＋</div>');
     }

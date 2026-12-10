@@ -318,6 +318,7 @@ button, input { font: inherit; color: inherit; }
   padding: 0 14px 10px;
   overflow: auto;
   resize: both;
+  overflow-x: hidden;
   animation: rise 220ms ease;
 }
 
@@ -975,3 +976,4 @@ body.reduce-motion * { transition: none !important; animation: none !important; 
   color: var(--ink-dim);
 }
 .npc-slot-square b { color: var(--ink); font-weight: 500; }
+.log-text { overflow-wrap: anywhere; word-break: break-word; }

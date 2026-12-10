@@ -182,6 +182,7 @@ test('DialogueView / NarrativeProposal 的形状是定死的（M2 之前只校�
     clues: [],
     relationships: [],
     entities: [],
+    inventory: [],
     flags: [],
     choices: [],
     canWait: true,

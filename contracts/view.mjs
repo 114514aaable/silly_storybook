@@ -66,6 +66,12 @@ export const entityViewShape = obj({
   slots: arr(entitySlotViewShape),
 });
 
+export const inventoryItemViewShape = obj({
+  id: str(nonEmpty),
+  name: str(nonEmpty),
+  count: num({ integer: true, min: 1 }),
+});
+
 export const dialogueViewShape = obj({
   protocol: literal(1),
   contentId: str(nonEmpty),
@@ -81,6 +87,7 @@ export const dialogueViewShape = obj({
   clues: arr(clueViewShape),
   relationships: arr(relationshipViewShape),
   entities: arr(entityViewShape),
+  inventory: arr(inventoryItemViewShape),
   flags: arr(flagViewShape),
   choices: arr(choiceViewShape),
   canWait: bool(),
