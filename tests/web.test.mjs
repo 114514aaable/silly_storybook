@@ -163,3 +163,22 @@ test('未知路由返回结构化错误，不是 500', async () => {
     assert.equal(body.error.code, 'web.not_found');
   });
 });
+
+test('活动：撬锁能从 HTTP 触发并推进', async () => {
+  await withServer(async (base) => {
+    await postJson(`${base}/api/start`, { contentId: 'tavern' });
+    await postJson(`${base}/api/command`, { command: { kind: 'choose', choiceId: 'arrival.enter' } });
+
+    const started = await postJson(`${base}/api/command`, {
+      command: { kind: 'choose', choiceId: 'rumor.cellar_lock' },
+    });
+    assert.equal(started.body.activity.slots.length, 1);
+    assert.equal(started.body.activity.buttons[0].enabled, true);
+    assert.deepEqual(started.body.activity.slots[0].rect, [40, 40, 56, 56]);
+
+    const step = await postJson(`${base}/api/command`, {
+      command: { kind: 'activity.step', actionId: 'pick', params: {} },
+    });
+    assert.equal(typeof step.body.outcome.ok, 'boolean');
+  });
+});

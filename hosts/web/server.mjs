@@ -189,6 +189,7 @@ async function appPayload(app, windowConfig = WINDOW_CONFIG, extra = {}) {
     payload.view = app.runtime.view;
     payload.lastOutcome = app.runtime.lastOutcome;
     payload.finished = app.runtime.finished;
+    payload.activity = app.runtime.activityView ?? null;
   }
 
   return { ...payload, ...extra };

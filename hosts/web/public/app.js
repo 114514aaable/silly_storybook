@@ -13,6 +13,7 @@
     theme: null,
     outcome: null,
     finished: false,
+    activity: null,
     panel: 'flags',
     journal: null,
     saves: [],
@@ -94,6 +95,7 @@
     if (payload.outcome) state.outcome = payload.outcome;
     else if ('lastOutcome' in payload) state.outcome = payload.lastOutcome;
     if (typeof payload.finished === 'boolean') state.finished = payload.finished;
+    if ('activity' in payload) state.activity = payload.activity ?? null;
     if (payload.title) document.title = `${payload.title} · Storybook`;
     render();
   }
@@ -135,7 +137,71 @@
     $('gameScreen').hidden = state.screen !== 'story';
 
     if (state.screen === 'menu') renderMenu();
-    else if (state.view) renderGame();
+    else if (state.view) {
+      renderGame();
+      renderActivity();
+    }
+  }
+
+  // ------------------------------------------------------------ 活动层
+
+  function renderActivity() {
+    const layer = $('activityLayer');
+    const frame = $('activityFrame');
+    const activity = state.activity;
+
+    if (!activity) {
+      layer.hidden = true;
+      return;
+    }
+
+    layer.hidden = false;
+    const width = activity.size?.width ?? 640;
+    const height = activity.size?.height ?? 400;
+    frame.style.width = `${width}px`;
+    frame.style.height = `${height}px`;
+
+    const pct = (value, total) => `${(value / total) * 100}%`;
+    const box = (rect) =>
+      `left:${pct(rect[0], width)};top:${pct(rect[1], height)};width:${pct(rect[2], width)};height:${pct(rect[3], height)}`;
+
+    const parts = [];
+
+    for (const slot of activity.slots ?? []) {
+      const count = slot.count > 1 ? `<span class="act-slot-count">×${slot.count}</span>` : '';
+      const label = slot.itemId ? esc(String(slot.itemId).replace(/^item\./, '')) : '';
+      parts.push(
+        `<button type="button" class="act-slot${slot.selected ? ' is-selected' : ''}" data-slot="${esc(slot.id)}" style="${box(slot.rect)}">${label}${count}</button>`,
+      );
+    }
+
+    for (const button of activity.buttons ?? []) {
+      const disabled = button.enabled ? '' : 'disabled';
+      parts.push(
+        `<button type="button" class="act-button" data-act="${esc(button.action)}" ${disabled} style="${box(button.rect)}">${esc(button.label)}</button>`,
+      );
+    }
+
+    for (const image of activity.images ?? []) {
+      const lit = Object.values(image.state ?? {}).some(Boolean) ? ' · 亮' : '';
+      parts.push(
+        `<div class="act-image" style="${box(image.rect)}">${esc(String(image.src ?? '').replace(/^art\./, ''))}${lit}</div>`,
+      );
+    }
+
+    frame.innerHTML = parts.join('');
+
+    frame.querySelectorAll('[data-act]').forEach((element) => {
+      element.addEventListener('click', () => {
+        sendCommand({ kind: 'activity.step', actionId: element.dataset.act, params: {} });
+      });
+    });
+
+    frame.querySelectorAll('[data-slot]').forEach((element) => {
+      element.addEventListener('click', () => {
+        element.classList.toggle('is-selected');
+      });
+    });
   }
 
   // ------------------------------------------------------------ 故事书（书架）
@@ -623,6 +689,8 @@
     });
 
     $('btnWait').addEventListener('click', () => sendCommand({ kind: 'wait' }));
+
+    $('activityExit').addEventListener('click', () => sendCommand({ kind: 'activity.exit' }));
 
     $('bookBack').addEventListener('click', () => {
       state.shelfBook = null;
