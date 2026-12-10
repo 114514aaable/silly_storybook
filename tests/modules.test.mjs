@@ -70,3 +70,43 @@ test('判定器 difference：差值比较', () => {
   assert.equal(resolution.evaluate({ mode: 'difference', capability: 60, target: 50, rollValue: 5 }).success, true);
   assert.equal(resolution.evaluate({ mode: 'difference', capability: 40, target: 50, rollValue: 5 }).success, false);
 });
+
+test('修正：加值与倍率进入有效值', () => {
+  const resolution = createResolution({});
+  const result = resolution.evaluate({
+    capability: 10,
+    target: 30,
+    rollValue: 1,
+    modifiers: [
+      { source: 'item.axe', kind: 'add', value: 5 },
+      { source: 'buff.fury', kind: 'multiply', value: 2 },
+    ],
+  });
+
+  assert.equal(result.applied.adds, 5);
+  assert.equal(result.applied.multiply, 2);
+  assert.equal(result.applied.value, 30);
+  assert.equal(Math.round(result.effective), 6);
+});
+
+test('修正：优势取两次掷骰的高值', () => {
+  const resolution = createResolution({});
+  const normal = resolution.evaluate({ capability: 10, target: 10, rollValues: [2, 9] });
+  const advantage = resolution.evaluate({
+    capability: 10,
+    target: 10,
+    rollValues: [2, 9],
+    modifiers: [{ source: 'buff.lucky', kind: 'advantage' }],
+  });
+
+  assert.ok(advantage.rollValue > normal.rollValue);
+  assert.equal(advantage.rollValue, 9);
+});
+
+test('修正：未知类型直接报错', () => {
+  const resolution = createResolution({});
+  assert.throws(
+    () => resolution.evaluate({ capability: 10, target: 10, modifiers: [{ kind: 'magic', value: 1 }] }),
+    /未知修正类型/,
+  );
+});
