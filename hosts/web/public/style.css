@@ -820,3 +820,27 @@ body.font-lg .dialogue-inner { font-size: 18px; }
 body.font-lg .dialogue-inner .line { font-size: 14.5px; }
 
 body.reduce-motion * { transition: none !important; animation: none !important; }
+/* ---------------------------------------------------------------- 设置占位项 */
+
+.settings-shells { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border-radius: 9px;
+  opacity: 0.65;
+}
+.setting-label { min-width: 84px; font-size: 13px; color: var(--ink-dim); }
+.setting-row input[type='range'] { width: 180px; }
+.setting-badge {
+  margin-left: auto;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 99px;
+  padding: 1px 8px;
+}

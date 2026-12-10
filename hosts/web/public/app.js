@@ -331,6 +331,7 @@
       <div class="seg" id="fontRow"></div>
       <p class="settings-hint">动效</p>
       <div class="seg" id="motionRow"></div>
+      <div class="settings-shells" id="shellRows"></div>
       <button type="button" class="menu-btn" data-back>← 返回主菜单</button>`;
 
     $('settingsPresets').appendChild($('presetBlock'));
@@ -351,8 +352,22 @@
       button.addEventListener('click', () => saveUi({ motion: button.dataset.motion === 'true' }));
     });
 
-    page.querySelector('[data-back]').addEventListener('click', () => go('main'));
-  }
+    const shells = [
+      { id: 'volume.master', label: '主音量', kind: 'range' },
+      { id: 'volume.music', label: '音乐', kind: 'range' },
+      { id: 'volume.sfx', label: '音效', kind: 'range' },
+      { id: 'keys', label: '按键配置', kind: 'button' },
+      { id: 'fullscreen', label: '全屏', kind: 'toggle' },
+    ];
+
+    $('shellRows').innerHTML = '<p class="settings-hint">其他（未启用）</p>' + shells.map((shell) => {
+      const control = shell.kind === 'range'
+        ? '<input type="range" min="0" max="100" value="70" disabled>'
+        : '<button type="button" class="seg-btn" disabled>' + (shell.kind === 'toggle' ? '关' : '配置') + '</button>';
+      return `<div class="setting-row"><span class="setting-label">${esc(shell.label)}</span>${control}<span class="setting-badge">未启用</span></div>`;
+    }).join('');
+
+    page.querySelector('[data-back]').addEventListener('click', () => go('main'));  }
 
   function saveUi(patch) {
     if (state.offline) return;
