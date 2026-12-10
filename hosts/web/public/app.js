@@ -17,6 +17,7 @@
     page: 'main',
     packs: [],
     ui: { font: 'md', motion: true },
+    history: [],
     panel: 'flags',
     journal: null,
     saves: [],
@@ -96,6 +97,7 @@
     if (payload.packs) state.packs = payload.packs;
     if (payload.page) state.page = payload.page;
     if (payload.settings?.ui) state.ui = { ...state.ui, ...payload.settings.ui };
+    if (payload.history?.entries) state.history = payload.history.entries;
     applyUi();
     if (payload.storyMeta) state.storyMeta = payload.storyMeta;
     if (payload.view) state.view = payload.view;
@@ -561,7 +563,7 @@
   function renderGame() {
     renderStatus();
     renderScene();
-    renderDialogue();
+    renderLog();
     renderBag();
     renderChoices();
     renderPanels();
@@ -645,7 +647,26 @@
     return lines.join('');
   }
 
-  function renderDialogue() {
+  function renderLog() {
+    const box = $('dialogueInner');
+    const entries = state.history ?? [];
+
+    if (entries.length === 0) {
+      box.innerHTML = '<p class="log-empty">还没有记录。</p>';
+      return;
+    }
+
+    box.innerHTML = entries.map((entry) => {
+      const tag = entry.kind === 'enter' ? '›' : entry.kind === 'action' ? '>' : '·';
+      const label = entry.actionId ? `<span class="log-label">${esc(entry.actionId)}</span>` : '';
+      return `<div class="log-entry"><span class="log-turn">${String(entry.turn).padStart(2, '0')}</span><span class="log-tag">${tag}</span><span class="log-text">${esc(entry.text)}</span>${label}</div>`;
+    }).join('');
+
+    const parent = box.parentElement;
+    parent.scrollTop = parent.scrollHeight;
+  }
+
+  function renderDialogueLegacy() {
     const node = $('dialogueInner');
     const outcome = state.outcome;
 
@@ -838,6 +859,32 @@
     });
 
     $('btnWait').addEventListener('click', () => sendCommand({ kind: 'wait' }));
+
+    // 日志框：按住标题条可以拖动位置
+    const logBox = $('dialogue');
+    if (logBox) {
+      logBox.addEventListener('pointerdown', (event) => {
+        if (event.offsetY > 28) return;
+        const rect = logBox.getBoundingClientRect();
+        const dx = event.clientX - rect.left;
+        const dy = event.clientY - rect.top;
+        logBox.style.transform = 'none';
+        logBox.style.left = rect.left + 'px';
+        logBox.style.top = rect.top + 'px';
+        logBox.style.bottom = 'auto';
+
+        const move = (moveEvent) => {
+          logBox.style.left = (moveEvent.clientX - dx) + 'px';
+          logBox.style.top = (moveEvent.clientY - dy) + 'px';
+        };
+        const up = () => {
+          document.removeEventListener('pointermove', move);
+          document.removeEventListener('pointerup', up);
+        };
+        document.addEventListener('pointermove', move);
+        document.addEventListener('pointerup', up);
+      });
+    }
 
     $('activityExit').addEventListener('click', () => sendCommand({ kind: 'activity.exit' }));
 

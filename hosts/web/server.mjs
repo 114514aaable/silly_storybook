@@ -226,6 +226,7 @@ async function appPayload(app, windowConfig = WINDOW_CONFIG, extra = {}) {
     payload.lastOutcome = app.runtime.lastOutcome;
     payload.finished = app.runtime.finished;
     payload.activity = app.runtime.activityView ?? null;
+    payload.history = app.runtime.query({ kind: 'journal', limit: 80 });
   }
 
   return { ...payload, ...extra };

@@ -305,14 +305,19 @@ button, input { font: inherit; color: inherit; }
   left: 41%;
   bottom: 22px;
   transform: translateX(-50%);
-  width: min(700px, 54%);
-  max-height: 58%;
-  background: rgba(6, 8, 12, 0.42);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  width: min(760px, 56%);
+  height: 300px;
+  min-width: 340px;
+  min-height: 140px;
+  max-width: 90%;
+  max-height: 80%;
+  background: rgba(4, 6, 10, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 0;
   box-shadow: none;
-  padding: 0 20px 16px;
+  padding: 0 14px 10px;
   overflow: auto;
+  resize: both;
   animation: rise 220ms ease;
 }
 
@@ -879,3 +884,27 @@ body.reduce-motion * { transition: none !important; animation: none !important; 
 *::-webkit-scrollbar-corner {
   background: transparent;
 }
+/* ---------------------------------------------------------------- 日志流（CMD 式） */
+
+.log-entry {
+  display: flex;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 13px;
+  line-height: 1.55;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+}
+.log-turn { width: 22px; flex: none; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.log-tag { width: 12px; flex: none; color: var(--accent); }
+.log-text { flex: 1; white-space: pre-wrap; }
+.log-label { flex: none; font-size: 11px; color: var(--ink-faint); }
+.log-empty { opacity: 0.4; font-size: 13px; }
+
+.dialogue-inner { font-size: 14px; line-height: 1.6; }
+/* ---------------------------------------------------------------- 扁平化覆盖 */
+
+.backdrop { background: var(--bg-from); }
+.panel, .sidebar, .bag, .rail, .scene { backdrop-filter: none; box-shadow: none; }
+.panel { background: rgba(0, 0, 0, 0.22); border-color: rgba(255, 255, 255, 0.10); }
+.menu-btn, .choice, .tab, .slot, .book-card, .pack-card, .seg-btn { border-radius: 0; }
+.slot, .choice { background: rgba(0, 0, 0, 0.18); }
