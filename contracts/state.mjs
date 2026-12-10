@@ -19,7 +19,8 @@ export const transcriptEntryShape = obj({
   kind: oneOf('open', 'enter', 'action', 'advance', 'reject', 'end'),
   actionId: str({ nullable: true }),
   text: str({ minLength: 1 }),
-});
+  meta: any(),
+}, { optional: ['meta'] });
 
 const factValue = union(str(), num(), bool());
 

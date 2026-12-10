@@ -581,14 +581,23 @@ export class StoryRuntime {
       );
     }
 
-    this.state.transcript.push({
+    const entry = {
       turn: this.state.turn,
       tick: this.state.time.logical.tick,
       actor: 'player',
       kind,
       actionId,
       text: outcome.narration,
-    });
+    };
+
+    const meta = {};
+    if (outcome.feedback.observations.length > 0) meta.observations = outcome.feedback.observations;
+    if (outcome.feedback.deltas.length > 0) meta.deltas = outcome.feedback.deltas;
+    if (outcome.feedback.hooks.length > 0) meta.hooks = outcome.feedback.hooks;
+    if (outcome.feedback.risks.length > 0) meta.risks = outcome.feedback.risks;
+    if (Object.keys(meta).length > 0) entry.meta = meta;
+
+    this.state.transcript.push(entry);
 
     this.events.append({
       turn: this.state.turn,

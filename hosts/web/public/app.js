@@ -46,6 +46,14 @@
   window.addEventListener('resize', fitStage);
   // ------------------------------------------------------------ 工具
 
+  function fmtValue(value) {
+    if (value === undefined) return '—';
+    if (value === null) return '空';
+    if (value === true) return '是';
+    if (value === false) return '否';
+    return String(value);
+  }
+
   function esc(value) {
     return String(value ?? '').replace(/[&<>"']/g, (char) => {
       if (char === '&') return '&amp;';
@@ -656,11 +664,31 @@
       return;
     }
 
-    box.innerHTML = entries.map((entry) => {
+    box.innerHTML = entries.map((entry, index) => {
       const tag = entry.kind === 'enter' ? '›' : entry.kind === 'action' ? '>' : '·';
       const label = entry.actionId ? `<span class="log-label">${esc(entry.actionId)}</span>` : '';
-      return `<div class="log-entry"><span class="log-turn">${String(entry.turn).padStart(2, '0')}</span><span class="log-tag">${tag}</span><span class="log-text">${esc(entry.text)}</span>${label}</div>`;
+      const meta = entry.meta ?? {};
+      const hasMeta = (meta.deltas?.length ?? 0) + (meta.observations?.length ?? 0) + (meta.hooks?.length ?? 0) > 0;
+      const dot = hasMeta ? '<span class="log-dot">·</span>' : '';
+
+      const rows = [];
+      for (const delta of meta.deltas ?? []) {
+        rows.push(`<div class="log-detail-row"><span class="log-detail-op">${esc(delta.op ?? 'change')}</span><span>${esc(delta.label)} ${esc(fmtValue(delta.before))} → ${esc(fmtValue(delta.after))}</span><span class="log-detail-reason">${esc(delta.reason ?? '')}</span></div>`);
+      }
+      for (const item of [...(meta.observations ?? []), ...(meta.hooks ?? [])]) {
+        rows.push(`<div class="log-detail-row"><span class="log-detail-op">·</span><span>${esc(item)}</span></div>`);
+      }
+
+      const detail = hasMeta ? `<div class="log-detail" hidden>${rows.join('')}</div>` : '';
+      return `<div class="log-entry" data-log="${index}"><span class="log-turn">${String(entry.turn).padStart(2, '0')}</span><span class="log-tag">${tag}</span><span class="log-text">${esc(entry.text)}</span>${label}${dot}</div>${detail}`;
     }).join('');
+
+    box.querySelectorAll('[data-log]').forEach((row) => {
+      row.addEventListener('click', () => {
+        const detail = row.nextElementSibling;
+        if (detail && detail.classList.contains('log-detail')) detail.hidden = !detail.hidden;
+      });
+    });
 
     const parent = box.parentElement;
     parent.scrollTop = parent.scrollHeight;
