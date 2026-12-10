@@ -317,7 +317,7 @@ button, input { font: inherit; color: inherit; }
   box-shadow: none;
   padding: 0 14px 10px;
   overflow: auto;
-  resize: both;
+  resize: vertical;
   overflow-x: hidden;
   animation: rise 220ms ease;
 }
