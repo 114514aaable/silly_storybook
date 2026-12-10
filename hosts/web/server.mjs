@@ -26,9 +26,30 @@ import cook from '../../activities/cook/activity.json' with { type: 'json' };
 
 const ACTIVITY_PACKS = [lockpick, cook];
 
+const PACK_CATALOG = [
+  { id: 'activity.lockpick', title: '撬锁', kind: 'activity', description: '次数、工具、失败代价。' },
+  { id: 'activity.cook', title: '做饭', kind: 'activity', description: '槽位组合 + 火候。' },
+];
+
+
+async function readSettings(configPath = SETTINGS_PATH) {
+  try {
+    const raw = JSON.parse(await readFile(configPath, 'utf8'));
+    return { enabledPacks: Array.isArray(raw.enabledPacks) ? raw.enabledPacks : PACK_CATALOG.map((pack) => pack.id) };
+  } catch {
+    return { enabledPacks: PACK_CATALOG.map((pack) => pack.id) };
+  }
+}
+
+async function writeSettings(settings, configPath = SETTINGS_PATH) {
+  await writeFile(configPath, `${JSON.stringify(settings, null, 2)}\n`, 'utf8');
+  return settings;
+}
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(HERE, 'public');
 const SAVE_DIR = path.join(HERE, '.saves');
+const SETTINGS_PATH = path.join(HERE, 'settings.json');
 const WINDOW_CONFIG = path.join(HERE, '..', 'desktop', 'window.json');
 
 const WINDOW_PRESETS = [
@@ -114,6 +135,7 @@ function createApp(seed, saveDir = SAVE_DIR) {
     theme: buildTheme(first.canon),
     seed,
     screen: 'menu',
+    enabledPacks: PACK_CATALOG.map((pack) => pack.id),
     contentId: null,
     runtime: null,
   };
@@ -137,6 +159,14 @@ function startStory(app, contentId, seed) {
   }
 
   const pack = app.packs.get(contentId);
+  const required = pack.content.packs?.requires ?? [];
+  const missing = required.filter((id) => !app.enabledPacks.includes(id));
+  if (missing.length > 0) {
+    const error = new Error(`这本书需要未启用的玩法包：${missing.join('、')}`);
+    error.code = 'pack.missing';
+    error.missing = missing;
+    throw error;
+  }
   if (Number.isInteger(seed)) app.seed = seed;
 
   app.contentId = contentId;
@@ -145,7 +175,7 @@ function startStory(app, contentId, seed) {
     content: pack.content,
     seed: app.seed,
     repository: app.repository,
-    activityPacks: ACTIVITY_PACKS,
+    activityPacks: ACTIVITY_PACKS.filter((pack) => app.enabledPacks.includes(pack.id)),
   });
   app.runtime.open();
   app.screen = 'story';
@@ -178,6 +208,7 @@ async function appPayload(app, windowConfig = WINDOW_CONFIG, extra = {}) {
     window,
     windowPresets: WINDOW_PRESETS,
     menu: buildShelfModel({ packs, savesByContent }),
+    packs: PACK_CATALOG.map((pack) => ({ ...pack, enabled: app.enabledPacks.includes(pack.id) })),
     saves,
   };
 
@@ -237,6 +268,7 @@ export function createServer(options = {}) {
     seed: 7,
     saveDir: SAVE_DIR,
     windowConfig: WINDOW_CONFIG,
+    settingsConfig: SETTINGS_PATH,
     allowQuit: true,
     ...options,
   };
@@ -286,7 +318,7 @@ export function createServer(options = {}) {
         try {
           startStory(app, contentId, Number.isInteger(body.seed) ? body.seed : undefined);
         } catch (error) {
-          sendJson(response, 404, { error: { code: error.code ?? 'app.unknown_story', message: error.message } });
+          sendJson(response, error.code === 'pack.missing' ? 409 : 404, { error: { code: error.code ?? 'app.unknown_story', message: error.message } });
           return;
         }
 
@@ -359,6 +391,21 @@ export function createServer(options = {}) {
         return;
       }
 
+      if (request.method === 'POST' && url.pathname === '/api/packs') {
+        const body = await readJsonBody(request);
+        const known = PACK_CATALOG.some((pack) => pack.id === body.id);
+        if (!known) {
+          sendJson(response, 404, { error: { code: 'pack.unknown', message: `没有这个玩法包：${body.id}` } });
+          return;
+        }
+        app.enabledPacks = body.enabled
+          ? [...new Set([...app.enabledPacks, body.id])]
+          : app.enabledPacks.filter((id) => id !== body.id);
+        await writeSettings({ enabledPacks: app.enabledPacks }, args.settingsConfig);
+        sendJson(response, 200, await appPayload(app, args.windowConfig));
+        return;
+      }
+
       if (request.method === 'POST' && url.pathname === '/api/quit') {
         sendJson(response, 200, { ok: true });
         if (args.allowQuit) setTimeout(() => process.exit(0), 120);
@@ -374,7 +421,8 @@ export function createServer(options = {}) {
 
   return {
     server,
-    listen() {
+    async listen() {
+      app.enabledPacks = (await readSettings(args.settingsConfig)).enabledPacks;
       return new Promise((resolve) => {
         server.listen(args.port, args.host, () => resolve(server.address()));
       });

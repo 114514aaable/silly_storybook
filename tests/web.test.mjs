@@ -15,6 +15,7 @@ async function withServer(run) {
     seed: 7,
     saveDir: directory,
     windowConfig: path.join(directory, 'window.json'),
+    settingsConfig: path.join(directory, 'settings.json'),
     allowQuit: false,
   });
   const address = await app.listen();
@@ -180,5 +181,20 @@ test('活动：撬锁能从 HTTP 触发并推进', async () => {
       command: { kind: 'activity.step', actionId: 'pick', params: {} },
     });
     assert.equal(typeof step.body.outcome.ok, 'boolean');
+  });
+});
+
+test('玩法包：禁用后需要它的书打不开', async () => {
+  await withServer(async (base) => {
+    const off = await postJson(`${base}/api/packs`, { id: 'activity.lockpick', enabled: false });
+    assert.equal(off.status, 200);
+
+    const started = await postJson(`${base}/api/start`, { contentId: 'tavern' });
+    assert.equal(started.status, 409);
+    assert.equal(started.body.error.code, 'pack.missing');
+
+    await postJson(`${base}/api/packs`, { id: 'activity.lockpick', enabled: true });
+    const ok = await postJson(`${base}/api/start`, { contentId: 'tavern' });
+    assert.equal(ok.status, 200);
   });
 });

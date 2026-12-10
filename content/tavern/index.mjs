@@ -17,6 +17,7 @@ const tavernContent = {
   author: 'storybook',
   license: 'internal',
   start: START_NODE,
+  packs: { requires: ['activity.lockpick'], suggests: ['activity.cook'] },
   nodes: NODES,
 };
 

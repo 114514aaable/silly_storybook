@@ -18,7 +18,13 @@
       <h1 class="menu-title" id="menuTitle">故事书</h1>
       <p class="menu-sub" id="menuSub">选一本书</p>
 
-      <div class="shelf" id="shelf"></div>
+      <div class="menu-actions" id="mainMenu"></div>
+
+      <div class="shelf" id="shelf" hidden></div>
+
+      <div class="packs" id="packsPage" hidden></div>
+
+      <div class="settings" id="settingsPage" hidden></div>
 
       <div class="book" id="book" hidden>
         <button type="button" class="book-back" id="bookBack">← 返回书架</button>
@@ -30,7 +36,7 @@
 
       <div class="menu-actions menu-secondary" id="menuSecondary"></div>
 
-      <div class="preset-block">
+      <div class="preset-block" id="presetBlock">
         <span class="preset-label">窗口分辨率</span>
         <div class="preset-row" id="presetRow"></div>
         <p class="preset-hint">下次启动生效；当前窗口也可以直接拖动缩放。</p>

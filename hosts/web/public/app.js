@@ -14,6 +14,8 @@
     outcome: null,
     finished: false,
     activity: null,
+    page: 'main',
+    packs: [],
     panel: 'flags',
     journal: null,
     saves: [],
@@ -90,6 +92,7 @@
     if (payload.windowPresets) state.presets = payload.windowPresets;
     if (payload.saves) state.saves = payload.saves;
     if (payload.menu) state.menu = payload.menu;
+    if (payload.packs) state.packs = payload.packs;
     if (payload.storyMeta) state.storyMeta = payload.storyMeta;
     if (payload.view) state.view = payload.view;
     if (payload.outcome) state.outcome = payload.outcome;
@@ -211,19 +214,110 @@
 
   // ------------------------------------------------------------ 故事书（书架）
 
+  const PAGES = ['main', 'shelf', 'book', 'packs', 'settings'];
+
+  function go(page) {
+    state.page = PAGES.includes(page) ? page : 'main';
+    renderMenu();
+  }
+
   function renderMenu() {
     const model = state.menu;
+    const page = state.page ?? 'main';
+    const pack = page === 'book' ? (model?.packs ?? []).find((item) => item.contentId === state.shelfBook) : null;
+
+    if (page === 'book' && !pack) {
+      state.page = 'shelf';
+      return renderMenu();
+    }
+
     $('menuTitle').textContent = model?.title ?? '故事书';
-    $('menuSub').textContent = model?.subtitle ?? '选一本书';
+    $('menuSub').textContent = page === 'book'
+      ? (pack?.description ?? '')
+      : {
+          main: '选择一本书，或者调整玩法',
+          shelf: '选一本书',
+          packs: '主菜单决定允许启用哪些玩法包',
+          settings: '窗口与显示',
+        }[page] ?? '';
 
-    const pack = state.shelfBook ? (model?.packs ?? []).find((item) => item.contentId === state.shelfBook) : null;
-    $('shelf').hidden = Boolean(pack);
-    $('book').hidden = !pack;
+    $('mainMenu').hidden = page !== 'main';
+    $('shelf').hidden = page !== 'shelf';
+    $('book').hidden = page !== 'book';
+    $('packsPage').hidden = page !== 'packs';
+    $('settingsPage').hidden = page !== 'settings';
+    $('presetBlock').hidden = page !== 'settings';
 
-    if (pack) renderBook(pack);
-    else renderShelf(model);
+    if (page === 'main') renderMain();
+    if (page === 'shelf') renderShelf(model);
+    if (page === 'book') renderBook(pack);
+    if (page === 'packs') renderPacks();
+    if (page === 'settings') renderSettings();
 
-    renderPresets();
+    $('menuSecondary').innerHTML = '';
+  }
+
+  function renderMain() {
+    const packs = state.packs ?? [];
+    const enabled = packs.filter((item) => item.enabled).length;
+
+    const items = [
+      { id: 'shelf', label: '开始游戏', detail: '选一本书' },
+      { id: 'packs', label: '玩法包', detail: `${enabled}/${packs.length} 启用` },
+      { id: 'settings', label: '设置', detail: '分辨率与显示' },
+      { id: 'about', label: '关于' },
+      { id: 'quit', label: '退出' },
+    ];
+
+    $('mainMenu').innerHTML = items
+      .map((item) => menuButton({ ...item, enabled: true }, item.id === 'shelf'))
+      .join('');
+
+    $('mainMenu').querySelectorAll('[data-action]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const id = button.dataset.action;
+        if (id === 'about' || id === 'quit') {
+          handleMenuAction(id);
+          return;
+        }
+        go(id);
+      });
+    });
+  }
+
+  function renderPacks() {
+    const packs = state.packs ?? [];
+
+    $('packsPage').innerHTML = packs.map((pack) => `
+      <button type="button" class="pack-card${pack.enabled ? ' is-on' : ''}" data-pack="${esc(pack.id)}">
+        <span class="pack-main">
+          <span class="pack-title">${esc(pack.title)}<span class="pack-kind">${esc(pack.kind)}</span></span>
+          <span class="pack-desc">${esc(pack.description ?? '')}</span>
+        </span>
+        <span class="pack-state">${pack.enabled ? '已启用' : '已禁用'}</span>
+      </button>`).join('') + '<button type="button" class="menu-btn" data-back>← 返回</button>';
+
+    $('packsPage').querySelectorAll('[data-pack]').forEach((button) => {
+      button.addEventListener('click', () => togglePack(button.dataset.pack));
+    });
+    $('packsPage').querySelector('[data-back]').addEventListener('click', () => go('main'));
+  }
+
+  function togglePack(id) {
+    if (state.offline) {
+      toast('静态预览：不可切换');
+      return;
+    }
+    const pack = (state.packs ?? []).find((item) => item.id === id);
+    if (!pack) return;
+
+    api('/api/packs', { id, enabled: !pack.enabled })
+      .then(applyPayload)
+      .catch((error) => toast(`切换失败：${error.message}`));
+  }
+
+  function renderSettings() {
+    $('settingsPage').insertAdjacentHTML('afterbegin', '<p class="settings-hint">窗口分辨率在下方，下次启动生效。</p>');
   }
 
   function renderShelf(model) {
@@ -245,19 +339,15 @@
           </span>
           <span class="book-open">打开</span>
         </button>`;
-    }).join('');
+    }).join('') + '<button type="button" class="menu-btn" data-back>← 返回</button>';
 
-    $('shelf').querySelectorAll('button[data-book]').forEach((button) => {
+    $('shelf').querySelectorAll('[data-book]').forEach((button) => {
       button.addEventListener('click', () => {
         state.shelfBook = button.dataset.book;
-        renderMenu();
+        go('book');
       });
     });
-
-    $('menuSecondary').innerHTML = (model?.secondary ?? []).map((action) => menuButton(action)).join('');
-    $('menuSecondary').querySelectorAll('[data-action]').forEach((button) => {
-      button.addEventListener('click', () => handleMenuAction(button.dataset.action));
-    });
+    $('shelf').querySelector('[data-back]').addEventListener('click', () => go('main'));
 
     $('menuSaves').innerHTML = '';
   }
@@ -699,7 +789,7 @@
 
     $('bookBack').addEventListener('click', () => {
       state.shelfBook = null;
-      renderMenu();
+      go('shelf');
     });
     $('btnMenuBack').addEventListener('click', backToShelf);
 
