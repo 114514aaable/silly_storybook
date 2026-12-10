@@ -151,6 +151,8 @@ export class StoryRuntime {
       );
     }
 
+    if (command.kind === 'say') return this.#say(command);
+
     if (command.kind === 'wait') return this.#advanceTurn(command);
 
     const node = this.node;
@@ -237,6 +239,27 @@ export class StoryRuntime {
     this.#record(outcome, { kind: next ? 'enter' : 'action', actionId: definition.id, command });
     this.lastOutcome = outcome;
     return outcome;
+  }
+
+  /** 自由输入：先退化为"按措辞匹配选项"，观察者接入前不猜测世界。 */
+  #say(command) {
+    const text = String(command.text ?? '').trim();
+    if (text === '') {
+      return this.#reject(gameError(ERROR_CODES.COMMAND_INVALID, '说点什么吧。'), { command });
+    }
+
+    const choice = this.choices.find(
+      (item) => item.label.includes(text) || text.includes(item.label),
+    );
+
+    if (choice) return this.execute({ kind: 'choose', choiceId: choice.id });
+
+    return this.#reject(
+      gameError(ERROR_CODES.COMMAND_UNKNOWN, '这句话还接不住（观察者尚未接入）。试着说得更接近选项里的说法。', {
+        hint: '自由输入正在接入观察者。',
+      }),
+      { command },
+    );
   }
 
   // ------------------------------------------------------------ 活动

@@ -944,6 +944,18 @@
 
     $('activityExit').addEventListener('click', () => sendCommand({ kind: 'activity.exit' }));
 
+    const sendIntent = () => {
+      const input = $('intentInput');
+      const text = input?.value.trim();
+      if (!text) return;
+      input.value = '';
+      sendCommand({ kind: 'say', text });
+    };
+    $('intentSend').addEventListener('click', sendIntent);
+    $('intentInput').addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') sendIntent();
+    });
+
     $('bookBack').addEventListener('click', () => {
       state.shelfBook = null;
       go('shelf');

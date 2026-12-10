@@ -32,6 +32,15 @@ export const talkCommandShape = obj({ kind: literal('talk'), npcId: str(nonEmpty
 export const useCommandShape = obj({ kind: literal('use'), targetId: str(nonEmpty), expectedVersion: version }, expectedVersion);
 export const waitCommandShape = obj({ kind: literal('wait'), expectedVersion: version }, expectedVersion);
 
+export const sayCommandShape = obj(
+  {
+    kind: literal('say'),
+    text: str({ minLength: 1 }),
+    expectedVersion: version,
+  },
+  expectedVersion,
+);
+
 export const activityStepCommandShape = obj(
   {
     kind: literal('activity.step'),
@@ -50,8 +59,9 @@ export const storyCommandShape = union(
   talkCommandShape,
   useCommandShape,
   waitCommandShape,
+  sayCommandShape,
   activityStepCommandShape,
   activityExitCommandShape,
 );
 
-export const storyCommandKinds = Object.freeze(['choose', 'move', 'talk', 'use', 'wait', 'activity.step', 'activity.exit']);
+export const storyCommandKinds = Object.freeze(['choose', 'move', 'talk', 'use', 'wait', 'say', 'activity.step', 'activity.exit']);

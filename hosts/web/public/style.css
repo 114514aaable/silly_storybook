@@ -979,3 +979,27 @@ body.reduce-motion * { transition: none !important; animation: none !important; 
 .log-text { overflow-wrap: anywhere; word-break: break-word; }
 .dialogue, .dialogue-inner, .log-entry, .log-detail { overflow-x: hidden; }
 .log-text { min-width: 0; }
+/* ---------------------------------------------------------------- 自由意图输入 */
+
+.intent-row { display: flex; gap: 6px; margin-top: 8px; }
+.intent-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0;
+  color: var(--ink);
+  font-size: 12px;
+  outline: none;
+}
+.intent-row input:focus { border-color: var(--accent); }
+.intent-row button {
+  padding: 8px 14px;
+  background: rgba(127, 179, 213, 0.12);
+  border: 1px solid var(--accent);
+  border-radius: 0;
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+}
