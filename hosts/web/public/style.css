@@ -957,3 +957,21 @@ body.reduce-motion * { transition: none !important; animation: none !important; 
 .npc-name { font-size: 14px; }
 .npc-detail { display: block; margin-top: 2px; }
 .npc-slots { margin-top: 6px; }
+/* ---------------------------------------------------------------- 槽位形状 */
+
+.npc-slot-bar { display: flex; align-items: center; gap: 6px; width: 100%; }
+.npc-slot-label { font-size: 10px; color: var(--ink-faint); flex: none; }
+.npc-slot-track { flex: 1; height: 4px; background: rgba(255, 255, 255, 0.10); }
+.npc-slot-fill { display: block; height: 100%; background: var(--accent); }
+.npc-slot-value { font-size: 10px; color: var(--ink-dim); flex: none; }
+
+.npc-slot-square {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 10px;
+  color: var(--ink-dim);
+}
+.npc-slot-square b { color: var(--ink); font-weight: 500; }

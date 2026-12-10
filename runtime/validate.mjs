@@ -49,6 +49,7 @@ function validateEntitySlots(entity, where) {
     fail(isObject(slot), `${at}: 必须是对象`);
     fail(isNonEmptyString(slot.label), `${at}.label: 不能为空`);
     fail(['number', 'bool', 'string'].includes(slot.type), `${at}.type: 期望 number / bool / string`);
+    if (slot.widget !== undefined) fail(['bar', 'chip', 'square'].includes(slot.widget), `${at}.widget: 期望 bar / chip / square`);
     if (slot.type === 'number') {
       fail(typeof slot.initial === 'number', `${at}.initial: 必须是数字`);
       if (slot.min !== undefined) fail(typeof slot.min === 'number', `${at}.min: 必须是数字`);

@@ -619,9 +619,22 @@
     $('npcRow').innerHTML = scene.entities.map((entity) => {
       const look = state.theme.npcs[entity.id] ?? { color: '#8fa6c4', initial: entity.name.slice(0, 1) };
       const slots = (state.view.entities ?? []).find((item) => item.id === entity.id)?.slots ?? [];
-      const slotHtml = slots
-        .map((slot) => `<span class="npc-slot">${esc(slot.label)} ${slot.type === 'bool' ? (slot.value ? '是' : '否') : esc(String(slot.value))}</span>`)
-        .join('');
+      const slotHtml = slots.map((slot) => {
+        const text = slot.type === 'bool' ? (slot.value ? '是' : '否') : String(slot.value);
+
+        if (slot.widget === 'bar') {
+          const min = slot.min ?? 0;
+          const max = slot.max ?? 10;
+          const ratio = Math.max(0, Math.min(1, (Number(slot.value) - min) / Math.max(1, max - min)));
+          return `<span class="npc-slot npc-slot-bar"><span class="npc-slot-label">${esc(slot.label)}</span><span class="npc-slot-track"><span class="npc-slot-fill" style="width:${(ratio * 100).toFixed(0)}%"></span></span><span class="npc-slot-value">${esc(text)}</span></span>`;
+        }
+
+        if (slot.widget === 'square') {
+          return `<span class="npc-slot npc-slot-square"><b>${esc(text)}</b>${esc(slot.label)}</span>`;
+        }
+
+        return `<span class="npc-slot">${esc(slot.label)} ${esc(text)}</span>`;
+      }).join('');
       return `
         <div class="npc">
           <span class="npc-avatar" style="background:${esc(look.color)}">${esc(look.initial)}</span>

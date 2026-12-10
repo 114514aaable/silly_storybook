@@ -19,7 +19,7 @@ export const CANON = {
       name: '吧台',
       description: '烧柴的爆响压在头顶。抹布、酒渍、一盏吊得太低的灯。',
       slots: {
-        cellarOpen: { label: '地窖锁', type: 'bool', initial: false },
+        cellarOpen: { label: '地窖锁', type: 'bool', initial: false, widget: 'square' },
       },
     },
     'tavern.corner': {
@@ -33,7 +33,7 @@ export const CANON = {
       name: '老板',
       detail: '擦同一只杯子擦了半晚的人',
       slots: {
-        relation: { label: '关系', type: 'number', min: -5, max: 5, initial: 0 },
+        relation: { label: '关系', type: 'number', min: -5, max: 5, initial: 0, widget: 'bar' },
       },
     },
     'npc.salt_merchant': {

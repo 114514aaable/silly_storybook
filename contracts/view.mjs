@@ -46,12 +46,18 @@ export const flagViewShape = obj({
   value: union(str(), num(), bool()),
 });
 
-export const entitySlotViewShape = obj({
-  key: str(nonEmpty),
-  label: str(nonEmpty),
-  type: str(nonEmpty),
-  value: any(),
-});
+export const entitySlotViewShape = obj(
+  {
+    key: str(nonEmpty),
+    label: str(nonEmpty),
+    type: str(nonEmpty),
+    value: any(),
+    widget: str(nonEmpty),
+    min: num(),
+    max: num(),
+  },
+  { optional: ['widget', 'min', 'max'] },
+);
 
 export const entityViewShape = obj({
   id: str(nonEmpty),
