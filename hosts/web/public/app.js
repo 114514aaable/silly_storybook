@@ -321,29 +321,21 @@
   }
 
   function renderSettings() {
-    const ui = state.ui ?? { font: 'md', motion: true };
+    const ui = state.ui ?? { motion: true };
     const page = $('settingsPage');
+    // 先把分辨率块拿出来：下面会重写 settingsPage，不能把它一起清掉
+    const presets = $('presetBlock');
 
     page.innerHTML = `
       <p class="settings-hint">窗口分辨率（下次启动生效）</p>
       <div id="settingsPresets"></div>
-      <p class="settings-hint">正文字号</p>
-      <div class="seg" id="fontRow"></div>
       <p class="settings-hint">动效</p>
       <div class="seg" id="motionRow"></div>
       <div class="settings-shells" id="shellRows"></div>
       <button type="button" class="menu-btn" data-back>← 返回主菜单</button>`;
 
-    $('settingsPresets').appendChild($('presetBlock'));
+    if (presets) $('settingsPresets').appendChild(presets);
     renderPresets();
-
-    const fonts = [['sm', '小'], ['md', '中'], ['lg', '大']];
-    $('fontRow').innerHTML = fonts
-      .map(([id, label]) => `<button type="button" class="seg-btn${ui.font === id ? ' is-on' : ''}" data-font="${id}">${label}</button>`)
-      .join('');
-    $('fontRow').querySelectorAll('[data-font]').forEach((button) => {
-      button.addEventListener('click', () => saveUi({ font: button.dataset.font }));
-    });
 
     $('motionRow').innerHTML = [[true, '开'], [false, '关']]
       .map(([value, label]) => `<button type="button" class="seg-btn${ui.motion === value ? ' is-on' : ''}" data-motion="${value}">${label}</button>`)
@@ -367,7 +359,8 @@
       return `<div class="setting-row"><span class="setting-label">${esc(shell.label)}</span>${control}<span class="setting-badge">未启用</span></div>`;
     }).join('');
 
-    page.querySelector('[data-back]').addEventListener('click', () => go('main'));  }
+    page.querySelector('[data-back]').addEventListener('click', () => go('main'));
+  }
 
   function saveUi(patch) {
     if (state.offline) return;
@@ -378,8 +371,6 @@
 
   function applyUi() {
     const ui = state.ui ?? {};
-    document.body.classList.toggle('font-sm', ui.font === 'sm');
-    document.body.classList.toggle('font-lg', ui.font === 'lg');
     document.body.classList.toggle('reduce-motion', ui.motion === false);
   }
 
