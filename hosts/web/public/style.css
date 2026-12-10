@@ -75,6 +75,7 @@ button, input { font: inherit; color: inherit; }
 /* ------------------------------------------------------------- 通用面板 */
 
 .panel {
+  border-radius: 3px;
   background: var(--panel);
   border: 1px solid var(--panel-line);
   border-radius: var(--radius);
@@ -306,27 +307,30 @@ button, input { font: inherit; color: inherit; }
   transform: translateX(-50%);
   width: min(700px, 54%);
   max-height: 58%;
-  background: rgba(9, 11, 16, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 16px 20px;
+  background: rgba(6, 8, 12, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0 20px 16px;
   overflow: auto;
-  backdrop-filter: blur(10px);
   animation: rise 220ms ease;
 }
 
-.dialogue::after {
-  content: "";
-  position: absolute;
-  right: 46px;
-  bottom: -9px;
-  width: 18px;
-  height: 18px;
-  background: rgba(9, 11, 16, 0.88);
-  border-right: 1px solid rgba(255, 255, 255, 0.12);
+/* 传奇式公告条：直角、透明、顶部一条记录标题 */
+.dialogue::before {
+  content: "记 录";
+  display: block;
+  margin: 0 -20px 12px;
+  padding: 6px 20px;
+  font-size: 11px;
+  letter-spacing: 0.42em;
+  color: var(--ink-faint);
+  background: rgba(255, 255, 255, 0.03);
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  transform: rotate(45deg);
+}
+
+.dialogue::after {
+  display: none;
 }
 
 @keyframes rise {
