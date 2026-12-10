@@ -149,6 +149,43 @@ export const NODES = {
     },
     actions: [
       {
+        id: 'rumor.pour_drink',
+        kind: 'custom',
+        npcId: 'npc.innkeeper',
+        label: '给老板也倒一杯',
+        at: ['tavern.bar'],
+        narration: '你拿起酒壶，先给老板倒了半杯。',
+        effects: [
+          {
+            op: 'entity.add',
+            entity: 'npc.innkeeper',
+            key: 'relation',
+            by: 1,
+            label: '老板',
+            note: '他接了，没说什么，但把杯子留在了手边。',
+          },
+        ],
+        observations: ['他把抹布换到了另一只手上。'],
+      },
+      {
+        id: 'rumor.ask_key',
+        kind: 'custom',
+        npcId: 'npc.innkeeper',
+        label: '向老板要一把钥匙',
+        at: ['tavern.bar'],
+        when: { entityAtLeast: { entity: 'npc.innkeeper', key: 'relation', value: 2 } },
+        narration: '你把空杯推回去：“后头那扇门，能借把钥匙吗？”',
+        effects: [
+          {
+            op: 'item.add',
+            id: 'item.bronze_key',
+            label: '铜钥匙',
+            note: '他从围裙里摸出一把铜钥匙，放在台面上。',
+          },
+        ],
+        observations: ['钥匙是温的，像是刚从口袋掏出来。'],
+      },
+      {
         id: 'rumor.cellar_lock',
         kind: 'search',
         label: '撬开地窖的锁',

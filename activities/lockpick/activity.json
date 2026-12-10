@@ -3,7 +3,7 @@
   "version": 1,
   "requires": ["mechanics.inventory"],
   "inputs": ["inventory.tools"],
-  "outputs": ["item.consume", "fact.set"],
+  "outputs": ["item.consume", "fact.set", "entity.set"],
   "params": { "dc": "number" },
 
   "state": {
@@ -44,6 +44,7 @@
           "then": [
             { "set": { "var": "opened" }, "value": true },
             { "effect": { "op": "fact.set", "key": "fact.cellar_open", "value": true, "note": "锁开了，地窖的门露出一条缝。" } },
+            { "effect": { "op": "entity.set", "entity": "tavern.bar", "key": "cellarOpen", "value": true, "note": "地窖锁开了。" } },
             { "win": "门开了" }
           ]
         },

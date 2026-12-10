@@ -12,7 +12,7 @@ async function loadPack(name) {
   return JSON.parse(raw);
 }
 
-const OPS = ['item.consume', 'fact.set', 'item.add', 'clock.advance'];
+const OPS = ['item.consume', 'fact.set', 'item.add', 'clock.advance', 'entity.set'];
 
 function rolls(...values) {
   let index = 0;
@@ -28,7 +28,7 @@ test('撬锁：拨到 DC 就成功，并吐出 fact.set', async () => {
   const result = activity.step('pick');
   assert.equal(result.done, true);
   assert.equal(result.result.success, true);
-  assert.deepEqual(result.effects.map((effect) => effect.op), ['fact.set']);
+  assert.deepEqual(result.effects.map((effect) => effect.op), ['fact.set', 'entity.set']);
   assert.equal(result.effects[0].key, 'fact.cellar_open');
   assert.ok(result.observations.length === 0, '成功不产生失败观测');
 });

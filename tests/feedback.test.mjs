@@ -116,7 +116,8 @@ test('装载期拒绝跳转到不存在节点的内容', () => {
 test('装载期拒绝引用未声明线索的内容', () => {
   assert.throws(
     () => loadMutated(({ content }) => {
-      content.nodes['tavern.rumor'].actions[2].onSuccess.effects[0].id = 'clue.saltx';
+      const action = content.nodes['tavern.rumor'].actions[0];
+      action.effects = [...(action.effects ?? []), { op: 'clue.reveal', id: 'clue.saltx', note: 'x' }];
     }),
     /未声明的线索/,
   );
