@@ -1,0 +1,80 @@
+{
+  "id": "activity.cook",
+  "version": 1,
+  "inputs": ["inventory.items"],
+  "outputs": ["item.add", "clock.advance"],
+  "params": { "potCap": "number" },
+
+  "state": {
+    "pot": { "type": "list", "of": "string", "init": [] },
+    "potCap": { "type": "number", "init": 3 },
+    "dish": { "type": "string", "init": "" },
+    "burning": { "type": "bool", "init": false }
+  },
+
+  "actions": [
+    {
+      "id": "add",
+      "label": "放进锅里",
+      "when": { "lt": [{ "count": { "list": "pot" } }, { "var": "potCap" }] },
+      "resolve": "cook.add"
+    },
+    {
+      "id": "fire",
+      "label": "开火",
+      "when": { "gt": [{ "count": { "list": "pot" } }, 0] },
+      "resolve": "cook.fire"
+    }
+  ],
+
+  "rules": [
+    {
+      "id": "cook.add",
+      "steps": [
+        {
+          "then": [
+            { "push": { "list": "pot" }, "value": { "param": "item" } },
+            { "emit": { "observation": "锅里的东西多了一点。" } }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cook.fire",
+      "steps": [
+        {
+          "when": { "gte": [{ "count": { "list": "pot" } }, 2] },
+          "then": [
+            { "set": { "var": "dish" }, "value": "item.soup" },
+            { "effect": { "op": "item.add", "id": "item.soup", "note": "汤好了，盐定住了味。" } },
+            { "win": "端上桌" }
+          ]
+        },
+        {
+          "when": { "lt": [{ "count": { "list": "pot" } }, 2] },
+          "then": [
+            { "set": { "var": "burning" }, "value": true },
+            { "effect": { "op": "clock.advance", "key": "clock.smoke", "note": "锅开始冒烟。" } },
+            { "emit": { "observation": "锅底糊了。" } },
+            { "lose": "烧糊了" }
+          ]
+        }
+      ]
+    }
+  ],
+
+  "ui": {
+    "size": { "width": 560, "height": 360 },
+    "slots": [
+      { "id": "slot.pot-1", "rect": [160, 100, 56, 56], "holds": { "list": "pot", "index": 0 } },
+      { "id": "slot.pot-2", "rect": [224, 100, 56, 56], "holds": { "list": "pot", "index": 1 } },
+      { "id": "slot.out", "rect": [380, 100, 56, 56], "holds": { "var": "dish" }, "label": "成品" }
+    ],
+    "buttons": [
+      { "id": "btn.fire", "rect": [160, 220, 100, 44], "icon": "icon.fire", "label": "开火", "action": "fire" }
+    ],
+    "images": [
+      { "id": "img.pot", "rect": [150, 20, 160, 70], "src": "art.pot", "state": { "burning": { "var": "burning" } } }
+    ]
+  }
+}

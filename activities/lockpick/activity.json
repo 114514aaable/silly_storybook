@@ -1,0 +1,70 @@
+{
+  "id": "activity.lockpick",
+  "version": 1,
+  "requires": ["mechanics.inventory"],
+  "inputs": ["inventory.tools"],
+  "outputs": ["item.consume", "fact.set"],
+  "params": { "dc": "number" },
+
+  "state": {
+    "tries": { "type": "number", "min": 0, "max": 6, "init": 0 },
+    "dc": { "type": "number", "init": 3 },
+    "broken": { "type": "bool", "init": false },
+    "opened": { "type": "bool", "init": false },
+    "tool": { "type": "string", "init": "item.hairpin" }
+  },
+
+  "actions": [
+    {
+      "id": "pick",
+      "label": "拨锁芯",
+      "when": { "and": [{ "not": { "var": "broken" } }, { "lt": [{ "var": "tries" }, { "var": "dc" }] }] },
+      "resolve": "pick.resolve"
+    }
+  ],
+
+  "rules": [
+    {
+      "id": "pick.resolve",
+      "steps": [
+        {
+          "then": [{ "add": { "var": "tries" }, "value": 1 }]
+        },
+        {
+          "when": { "eq": [{ "roll": "d10" }, 1] },
+          "then": [
+            { "set": { "var": "broken" }, "value": true },
+            { "effect": { "op": "item.consume", "id": "item.hairpin", "note": "发卡断在锁芯里。" } },
+            { "emit": { "observation": "发卡断了。" } },
+            { "lose": "锁芯卡死" }
+          ]
+        },
+        {
+          "when": { "gte": [{ "roll": "d10" }, { "var": "dc" }] },
+          "then": [
+            { "set": { "var": "opened" }, "value": true },
+            { "effect": { "op": "fact.set", "key": "fact.cellar_open", "value": true, "note": "锁开了，地窖的门露出一条缝。" } },
+            { "win": "门开了" }
+          ]
+        },
+        {
+          "when": { "gte": [{ "var": "tries" }, { "var": "dc" }] },
+          "then": [{ "lose": "锁芯卡死" }]
+        }
+      ]
+    }
+  ],
+
+  "ui": {
+    "size": { "width": 480, "height": 320 },
+    "slots": [
+      { "id": "slot.tool", "rect": [40, 40, 56, 56], "holds": { "var": "tool" }, "label": "工具" }
+    ],
+    "buttons": [
+      { "id": "btn.pick", "rect": [40, 220, 120, 44], "icon": "icon.pick", "label": "拨锁芯", "action": "pick" }
+    ],
+    "images": [
+      { "id": "img.lock", "rect": [220, 60, 200, 140], "src": "art.lock", "state": { "open": { "var": "opened" }, "broken": { "var": "broken" } } }
+    ]
+  }
+}
