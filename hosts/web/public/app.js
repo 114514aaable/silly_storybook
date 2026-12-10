@@ -618,12 +618,17 @@
 
     $('npcRow').innerHTML = scene.entities.map((entity) => {
       const look = state.theme.npcs[entity.id] ?? { color: '#8fa6c4', initial: entity.name.slice(0, 1) };
+      const slots = (state.view.entities ?? []).find((item) => item.id === entity.id)?.slots ?? [];
+      const slotHtml = slots
+        .map((slot) => `<span class="npc-slot">${esc(slot.label)} ${slot.type === 'bool' ? (slot.value ? '是' : '否') : esc(String(slot.value))}</span>`)
+        .join('');
       return `
         <div class="npc">
           <span class="npc-avatar" style="background:${esc(look.color)}">${esc(look.initial)}</span>
           <span>
             <span class="npc-name">${esc(entity.name)}</span><br>
             <span class="npc-detail">${esc(entity.detail ?? '')}</span>
+            <span class="npc-slots">${slotHtml}</span>
           </span>
         </div>`;
     }).join('');

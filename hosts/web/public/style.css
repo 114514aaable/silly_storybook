@@ -925,3 +925,14 @@ body.reduce-motion * { transition: none !important; animation: none !important; 
 .log-detail-row { display: flex; gap: 8px; color: var(--ink-dim); }
 .log-detail-op { width: 110px; flex: none; color: var(--accent); font-size: 11px; }
 .log-detail-reason { margin-left: auto; color: var(--ink-faint); font-size: 11px; max-width: 45%; text-align: right; }
+/* ---------------------------------------------------------------- NPC 实体状态 */
+
+.npc-slots { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.npc-slot {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--ink-dim);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 99px;
+  padding: 1px 7px;
+}
