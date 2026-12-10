@@ -1,0 +1,33 @@
+# 内容许可：CC BY-NC-SA 4.0
+
+本仓库中的**故事内容**（`canon/`、`content/`、`activities/` 中的文本、设定、对白、
+任务与角色描述，以及 `docs/` 中的世界观文字）采用
+[Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans)
+许可。
+
+你可以：
+
+- **共享**：以任何媒介复制、发行本作品；
+- **演绎**：修改、转换、以本作品为基础创作；
+
+但必须遵守：
+
+- **署名**：注明原作者（浩然 隋 / 114514aaable）并链接本许可；
+- **非商业性使用**：不得将内容用于商业目的（售卖、付费订阅、广告变现等）；
+- **相同方式共享**：修改后的内容必须以同一许可发布。
+
+完整法律文本：
+<https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.zh-hans>
+
+---
+
+## 代码与内容的边界
+
+| 范围 | 许可 |
+|---|---|
+| 代码：`contracts/`、`runtime/`、`hosts/`、`tests/`、构建脚本 | MIT（见 [LICENSE](./LICENSE)） |
+| 故事内容：`canon/`、`content/`、`activities/` 的文本与设定 | CC BY-NC-SA 4.0（本文件） |
+| 第三方素材（如有） | 见各自目录内的说明文件 |
+
+引擎可以商用（MIT）；**用它跑的故事内容不能商用**（CC BY-NC-SA），
+除非你拿到内容作者的单独授权。

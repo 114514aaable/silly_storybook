@@ -1,11 +1,15 @@
 # Storybook / 故事书
 
-> 桌游 / 跑团 / 视觉小说侧的独立叙事宿主。  
-> 不是游戏客户端的分支；和游戏共用一套 **ScenePacket / NarrativeState / Action** 契约。
+> **给 RPG 用的文字叙事内核**：确定性引擎 + 故事包 + 可插拔的玩法包与活动包。  
+> 不是 AI 聊天前端，也不是游戏客户端的分支；和游戏共用 **ScenePacket / NarrativeState / Action** 契约。
+
+- 零依赖 Node（无 npm / 无构建链），WebView2 桌面壳
+- 故事书（书架）选书，存档记录"读到哪儿"，一本书可以读很多遍
+- 玩法包 / 活动包可开关：撬锁、做饭……以后加战斗、经营
 
 - **新工程师先读：[START_HERE.md](START_HERE.md)**
 - **项目书：[PROJECT.md](PROJECT.md)（v0.1）**
-- 状态：方向讨论中，尚未定稿
+- 状态：M0 可玩（酒馆 + 灯塔），玩法层逐步接入
 - 日期：2026-12-08
 - 相关：
   - `聊天室/叙事控制线-桌游与RPG双适配.md`
@@ -256,4 +260,11 @@ SaveSnapshot { protocol:2, id, name, contentId, savedAt, seed, options, scene, s
 contracts ← runtime ← hosts      （contracts 不 import runtime；runtime 不 import fs/http/hosts）
 ```
 
+## 许可
 
+| 范围 | 许可 |
+|---|---|
+| 代码（`contracts/`、`runtime/`、`hosts/`、`tests/`） | [MIT](LICENSE) |
+| 故事内容（`canon/`、`content/`、`activities/` 的文本与设定） | [CC BY-NC-SA 4.0](LICENSE-CONTENT) |
+
+引擎可商用（MIT）；用它跑的故事内容不可商用，除非另有授权。
