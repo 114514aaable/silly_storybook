@@ -12,6 +12,8 @@ export const CONDITION_OPERATORS = [
   'clockAtLeast',
   'clockBelow',
   'relationshipAtLeast',
+  'entityAtLeast',
+  'entityEquals',
   'visited',
   'all',
   'any',
@@ -74,6 +76,15 @@ export function validateCondition(cond, where = 'when') {
       if (typeof spec.value !== 'number') throw new Error(`${where}.${op}.value: 必须是数字`);
       return;
     }
+    case 'entityAtLeast':
+    case 'entityEquals': {
+      const spec = cond[op];
+      if (!isPlainObject(spec)) throw new Error(`${where}.${op}: 必须是 { entity, key, value }`);
+      if (typeof spec.entity !== 'string' || spec.entity === '') throw new Error(`${where}.${op}.entity: 必须是非空字符串`);
+      if (typeof spec.key !== 'string' || spec.key === '') throw new Error(`${where}.${op}.key: 必须是非空字符串`);
+      if (spec.value === undefined) throw new Error(`${where}.${op}.value: 不能为空`);
+      return;
+    }
     case 'all':
     case 'any':
       if (!Array.isArray(cond[op]) || cond[op].length === 0) throw new Error(`${where}.${op}: 必须是非空数组`);
@@ -115,6 +126,14 @@ export function testCondition(state, cond, where = 'when') {
   if (cond.relationshipAtLeast) {
     const { actor, value } = cond.relationshipAtLeast;
     return (state.relationships[actor] ?? 0) >= value;
+  }
+  if (cond.entityAtLeast) {
+    const { entity, key, value } = cond.entityAtLeast;
+    return Number(state.entities?.[entity]?.[key] ?? 0) >= value;
+  }
+  if (cond.entityEquals) {
+    const { entity, key, value } = cond.entityEquals;
+    return state.entities?.[entity]?.[key] === value;
   }
 
   throw new Error(`${where}: 未知条件 ${JSON.stringify(cond)}`);

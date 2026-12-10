@@ -5,7 +5,7 @@
  * 它只包含玩家此刻看得见的东西：不含隐藏 fact、不含 NPC 知识、不含未来节点。
  */
 
-import { arr, bool, literal, num, obj, oneOf, str, union } from './schema.mjs';
+import { any, arr, bool, literal, num, obj, oneOf, str, union } from './schema.mjs';
 import { scenePacketShape } from './packet.mjs';
 import { transcriptEntryShape } from './state.mjs';
 
@@ -46,6 +46,20 @@ export const flagViewShape = obj({
   value: union(str(), num(), bool()),
 });
 
+export const entitySlotViewShape = obj({
+  key: str(nonEmpty),
+  label: str(nonEmpty),
+  type: str(nonEmpty),
+  value: any(),
+});
+
+export const entityViewShape = obj({
+  id: str(nonEmpty),
+  kind: oneOf('location', 'npc'),
+  name: str(nonEmpty),
+  slots: arr(entitySlotViewShape),
+});
+
 export const dialogueViewShape = obj({
   protocol: literal(1),
   contentId: str(nonEmpty),
@@ -60,6 +74,7 @@ export const dialogueViewShape = obj({
   clocks: arr(clockViewShape),
   clues: arr(clueViewShape),
   relationships: arr(relationshipViewShape),
+  entities: arr(entityViewShape),
   flags: arr(flagViewShape),
   choices: arr(choiceViewShape),
   canWait: bool(),

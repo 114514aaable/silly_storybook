@@ -38,6 +38,23 @@ export function buildDialogueView({ content, canon, node, state, stack, packet, 
       name: canon.npcs[actor]?.name ?? actor,
       value,
     })),
+    entities: [
+      ...Object.entries(canon.locations ?? {}).map(([id, entity]) => ({ id, kind: 'location', entity })),
+      ...Object.entries(canon.npcs ?? {}).map(([id, entity]) => ({ id, kind: 'npc', entity })),
+    ]
+      .filter(({ entity }) => entity.slots && Object.keys(entity.slots).length > 0)
+      .map(({ id, kind, entity }) => ({
+        id,
+        kind,
+        name: entity.name,
+        slots: Object.entries(entity.slots).map(([key, slot]) => ({
+          key,
+          label: slot.label,
+          type: slot.type,
+          value: state.entities?.[id]?.[key] ?? slot.initial,
+        })),
+      })),
+
     flags: Object.entries(canon.factLabels ?? {})
       .filter(([key]) => state.facts[key] !== undefined)
       .map(([key, label]) => ({ key: key.replace(/^(fact|event)\./, ''), label, value: state.facts[key] })),
