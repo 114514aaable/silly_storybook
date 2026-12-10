@@ -977,3 +977,5 @@ body.reduce-motion * { transition: none !important; animation: none !important; 
 }
 .npc-slot-square b { color: var(--ink); font-weight: 500; }
 .log-text { overflow-wrap: anywhere; word-break: break-word; }
+.dialogue, .dialogue-inner, .log-entry, .log-detail { overflow-x: hidden; }
+.log-text { min-width: 0; }
