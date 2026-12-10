@@ -299,6 +299,8 @@ export class StoryRuntime {
       roll: null,
     });
 
+    if (result.rolls && result.rolls.length > 0) outcome.activityRolls = result.rolls;
+
     this.#record(outcome, { kind: 'action', actionId: command.actionId, command });
     this.lastOutcome = outcome;
     return outcome;

@@ -92,8 +92,11 @@ export function evalExpr(expr, ctx) {
       const value = evalExpr(arg[0], ctx);
       return Array.isArray(arg[1]) && arg[1].includes(value);
     }
-    case 'roll':
-      return ctx.roll(String(arg));
+    case 'roll': {
+      const value = ctx.roll(String(arg));
+      if (Array.isArray(ctx.rolls)) ctx.rolls.push(value);
+      return value;
+    }
     default: {
       const error = new Error(`未知表达式操作符：${op}`);
       error.code = 'blocks.unknown_op';

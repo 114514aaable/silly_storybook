@@ -60,9 +60,10 @@ export const outcomeShape = obj(
     scenePatch: arr(scenePatchShape),
     next: str(nonEmpty),
     roll: rollShape,
+    activityRolls: arr(num({ integer: true, min: 1 })),
     error: gameErrorShape,
   },
-  { optional: ['next', 'roll', 'error'] },
+  { optional: ['next', 'roll', 'activityRolls', 'error'] },
 );
 
 /** 一条反馈里“可见后果”的数量：observation / delta / hook。 */

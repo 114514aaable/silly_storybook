@@ -191,6 +191,11 @@
 
     frame.innerHTML = parts.join('');
 
+    const lastRoll = state.outcome?.activityRolls?.[0];
+    if (lastRoll !== undefined) {
+      frame.insertAdjacentHTML('beforeend', `<div class="act-die" title="d10">${lastRoll}</div>`);
+    }
+
     frame.querySelectorAll('[data-act]').forEach((element) => {
       element.addEventListener('click', () => {
         sendCommand({ kind: 'activity.step', actionId: element.dataset.act, params: {} });

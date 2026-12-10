@@ -746,3 +746,20 @@ body.font-lg .dialogue-inner .line { font-size: 14.5px; }
   padding: 6px 14px;
   cursor: pointer;
 }
+.act-die {
+  position: absolute;
+  right: 18px;
+  top: 16px;
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--serif);
+  font-size: 26px;
+  color: var(--ink);
+  border: 1px solid rgba(127, 179, 213, 0.55);
+  border-radius: 12px;
+  background: radial-gradient(70% 70% at 35% 25%, rgba(255,255,255,.18), rgba(20,26,36,.9));
+  box-shadow: 0 6px 18px rgba(0,0,0,.45);
+}

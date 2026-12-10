@@ -155,7 +155,7 @@ export function createActivity(pack, options = {}) {
       }
 
       const rule = (pack.rules ?? []).find((item) => item.id === action.resolve);
-      const ctx = { state, params: actionParams, roll, effects: [], observations: [], hooks: [], done: false, result: null };
+      const ctx = { state, params: actionParams, roll, effects: [], observations: [], hooks: [], rolls: [], done: false, result: null };
       runRule(rule, ctx);
 
       return {
@@ -163,6 +163,7 @@ export function createActivity(pack, options = {}) {
         effects: ctx.effects,
         observations: ctx.observations,
         hooks: ctx.hooks,
+        rolls: ctx.rolls,
         done: ctx.done,
         result: ctx.result,
       };

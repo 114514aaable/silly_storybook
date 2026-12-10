@@ -71,7 +71,7 @@ internal static class Program
     {
         Form form = new()
         {
-            Text = "酒馆的一夜",
+            Text = "故事书",
             StartPosition = FormStartPosition.CenterScreen,
             MinimumSize = new Size(MinWidth, MinHeight),
             BackColor = Color.FromArgb(8, 10, 14),
@@ -101,7 +101,7 @@ internal static class Program
                 {
                     if (completed.IsSuccess) return;
 
-                    form.Text = "酒馆的一夜 · 加载失败";
+                    form.Text = "故事书 · 加载失败";
                     MessageBox.Show(
                         $"页面加载失败：{completed.WebErrorStatus}\n\n本地服务地址：http://127.0.0.1:{port}/\n" +
                         "如果反复出现，把这个错误码发给我。",
