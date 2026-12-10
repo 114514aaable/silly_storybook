@@ -91,3 +91,15 @@ test('命令契约：activity.step 能通过 parseCommand', async () => {
   const outcome = runtime.execute({ kind: 'activity.step', actionId: 'pick', params: {} });
   assert.equal(typeof outcome.ok, 'boolean');
 });
+
+test('内容触发：酒馆的「撬锁」行动会进入活动', async () => {
+  const pack = await lockpickPack();
+  const runtime = runtimeWith(pack);
+
+  runtime.execute({ kind: 'choose', choiceId: 'arrival.enter' });
+  const started = runtime.execute({ kind: 'choose', choiceId: 'rumor.cellar_lock' });
+
+  assert.equal(started.accepted, true);
+  assert.equal(runtime.activities.active, true);
+  assert.match(started.narration, /地窖|发卡/);
+});

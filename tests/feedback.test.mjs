@@ -124,7 +124,10 @@ test('装载期拒绝引用未声明线索的内容', () => {
 
 test('装载期拒绝 talk 行动没写 npcId（命令路由会匹配不到）', () => {
   assert.throws(
-    () => loadMutated(({ content }) => delete content.nodes['tavern.rumor'].actions[0].npcId),
+    () => loadMutated(({ content }) => {
+      const talk = content.nodes['tavern.rumor'].actions.find((action) => action.id === 'rumor.talk_innkeeper');
+      delete talk.npcId;
+    }),
     /必须写 npcId/,
   );
 });

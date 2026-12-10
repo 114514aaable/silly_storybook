@@ -133,6 +133,16 @@ function validateAction(action, where, { canon, node, nodeIds }) {
     if (transition.op !== 'pop') fail(nodeIds.includes(transition.id), `${where}.next: 未知节点 ${transition.id}`);
   }
 
+  if (action.activity !== undefined) {
+    fail(isObject(action.activity), `${where}.activity: 必须是对象`);
+    fail(isNonEmptyString(action.activity.packId), `${where}.activity.packId: 不能为空`);
+    if (action.activity.params !== undefined) {
+      fail(isObject(action.activity.params), `${where}.activity.params: 必须是对象`);
+    }
+    if (action.next !== undefined) fail(`${where}: activity 行动不能再写 next`);
+    if (action.check !== undefined) fail(`${where}: activity 行动不能再写 check`);
+  }
+
   let branches = [action];
   if (action.check !== undefined) {
     fail(isObject(action.check), `${where}.check: 必须是对象`);
@@ -157,7 +167,8 @@ function validateAction(action, where, { canon, node, nodeIds }) {
     (item.observations?.length ?? 0) > 0 ||
     (item.hooks?.length ?? 0) > 0 ||
     item.location !== undefined ||
-    item.next !== undefined;
+    item.next !== undefined ||
+    item.activity !== undefined;
 
   fail(
     hasVisibleEffect(action) || branches.some(hasVisibleEffect),

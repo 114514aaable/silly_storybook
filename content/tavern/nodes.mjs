@@ -149,6 +149,14 @@ export const NODES = {
     },
     actions: [
       {
+        id: 'rumor.cellar_lock',
+        kind: 'search',
+        label: '撬开地窖的锁',
+        at: ['tavern.bar'],
+        narration: '你蹲到吧台后面那扇小门边，把发卡掰直。',
+        activity: { packId: 'activity.lockpick', params: { dc: 3 } },
+      },
+      {
         id: 'rumor.talk_innkeeper',
         kind: 'talk',
         npcId: 'npc.innkeeper',

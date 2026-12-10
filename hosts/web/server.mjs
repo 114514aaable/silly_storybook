@@ -21,6 +21,10 @@ import { createStoryRuntime } from '../../runtime/bootstrap.mjs';
 import { buildShelfModel, storyMetaOf } from '../../runtime/menu.mjs';
 import { FileSaveRepository } from '../file-save-repository.mjs';
 import { buildTheme } from './theme.mjs';
+import lockpick from '../../activities/lockpick/activity.json' with { type: 'json' };
+import cook from '../../activities/cook/activity.json' with { type: 'json' };
+
+const ACTIVITY_PACKS = [lockpick, cook];
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(HERE, 'public');
@@ -141,6 +145,7 @@ function startStory(app, contentId, seed) {
     content: pack.content,
     seed: app.seed,
     repository: app.repository,
+    activityPacks: ACTIVITY_PACKS,
   });
   app.runtime.open();
   app.screen = 'story';

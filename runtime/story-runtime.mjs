@@ -158,6 +158,14 @@ export class StoryRuntime {
     if (resolved.error) return this.#reject(resolved.error, { command });
     const definition = resolved.action;
 
+    if (definition.activity) {
+      return this.startActivity(definition.activity.packId, definition.activity.params ?? {}, {
+        narration: definition.narration,
+        actionId: definition.id,
+        command,
+      }).outcome;
+    }
+
     // --- 检定：DC 由内容写，骰子只在 rules 里掷（AGENTS.md §3）
     let branch = definition;
     let roll = null;
@@ -237,15 +245,15 @@ export class StoryRuntime {
     return this.activities.view;
   }
 
-  startActivity(packId, params = {}) {
+  startActivity(packId, params = {}, options = {}) {
     const view = this.activities.start(packId, params);
     this.#passTime(1);
     this.state.turn += 1;
     this.state.version += 1;
 
     const outcome = this.#composeOutcome({
-      narration: `进入活动：${packId}`,
-      observations: [],
+      narration: options.narration ?? `进入活动：${packId}`,
+      observations: ['你开始着手处理眼前的事。'],
       deltas: [],
       hooks: [],
       risks: [],
@@ -255,6 +263,7 @@ export class StoryRuntime {
       roll: null,
     });
 
+    this.#record(outcome, { kind: 'action', actionId: options.actionId ?? packId, command: options.command });
     this.lastOutcome = outcome;
     return { outcome, activity: view };
   }
@@ -266,6 +275,9 @@ export class StoryRuntime {
     } catch (error) {
       return this.#reject(gameError(ERROR_CODES.COMMAND_INVALID, `活动动作失败：${error.message}`), { command });
     }
+
+    // 活动里的骰子也走同一个 rng；存档要记住走到哪，回放才对得上。
+    this.state.rollIndex = this.rng.cursor;
 
     this.#passTime(1);
     this.state.turn += 1;
