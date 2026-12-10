@@ -871,9 +871,7 @@
 
     $('btnSaves').addEventListener('click', refreshSaves);
 
-    $('btnFont').addEventListener('click', () => {
-      document.body.classList.toggle('font-lg');
-    });
+
 
     document.addEventListener('keydown', (event) => {
       if (state.screen !== 'story') return;
