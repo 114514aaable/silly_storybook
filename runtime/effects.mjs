@@ -90,6 +90,17 @@ export function validateEffect(effect, where = 'effect') {
       requireString(effect.id, `${where}.id`);
       if (effect.count !== undefined) requireInteger(effect.count, `${where}.count`, { min: 1 });
       break;
+    case 'entity.set':
+      requireString(effect.entity, `${where}.entity`);
+      requireString(effect.key, `${where}.key`);
+      break;
+    case 'entity.add':
+      requireString(effect.entity, `${where}.entity`);
+      requireString(effect.key, `${where}.key`);
+      if (typeof effect.by !== 'number' || !Number.isFinite(effect.by)) {
+        fail(`${where}.by: 必须是数字`);
+      }
+      break;
     default:
       fail(`${where}: 未处理的 effect.op ${op}`);
   }
@@ -212,6 +223,27 @@ function applyOne(state, effect) {
       return {
         observation: effect.note,
         delta: deltaOf(effect, effect.label ?? effect.id, before, state.inventory[effect.id]),
+      };
+    }
+
+    case 'entity.set': {
+      const bag = state.entities[effect.entity] ?? (state.entities[effect.entity] = {});
+      const before = bag[effect.key];
+      bag[effect.key] = effect.value;
+      return {
+        observation: effect.note,
+        delta: before === effect.value ? null : deltaOf(effect, effect.label ?? `${effect.entity}.${effect.key}`, before, effect.value),
+      };
+    }
+
+    case 'entity.add': {
+      const bag = state.entities[effect.entity] ?? (state.entities[effect.entity] = {});
+      const before = Number(bag[effect.key] ?? 0);
+      const after = before + effect.by;
+      bag[effect.key] = after;
+      return {
+        observation: effect.note,
+        delta: before === after ? null : deltaOf(effect, effect.label ?? `${effect.entity}.${effect.key}`, before, after),
       };
     }
 

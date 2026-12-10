@@ -24,7 +24,16 @@ export function loadContent(content, canon) {
 
 export function initState(canon, { seed = 7 } = {}) {
   const clockMax = Object.fromEntries(Object.entries(canon.clocks).map(([id, clock]) => [id, clock.max]));
-  return createNarrativeState({ seed, clockMax });
+
+  const entities = {};
+  for (const group of ['locations', 'npcs']) {
+    for (const [id, entity] of Object.entries(canon[group] ?? {})) {
+      if (!entity.slots) continue;
+      entities[id] = Object.fromEntries(Object.entries(entity.slots).map(([key, slot]) => [key, slot.initial]));
+    }
+  }
+
+  return createNarrativeState({ seed, clockMax, entities });
 }
 
 export function buildSceneRegistry(content) {

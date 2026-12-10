@@ -53,11 +53,12 @@ export const narrativeStateShape = obj({
   relationships: record(num()),
   visited: arr(str({ minLength: 1 })),
   inventory: record(num()),
+  entities: record(any()),
   activity: any({ nullable: true }),
   transcript: arr(transcriptEntryShape),
-}, { optional: ['inventory', 'activity'] });
+}, { optional: ['inventory', 'entities', 'activity'] });
 
-export function createNarrativeState({ seed = 1, clockMax = {}, location = null } = {}) {
+export function createNarrativeState({ seed = 1, clockMax = {}, location = null, entities = {} } = {}) {
   const clocks = {};
   for (const [id, max] of Object.entries(clockMax)) {
     clocks[id] = { value: 0, max };
@@ -79,6 +80,7 @@ export function createNarrativeState({ seed = 1, clockMax = {}, location = null 
     relationships: {},
     visited: [],
     inventory: {},
+    entities,
     activity: null,
     transcript: [],
   };

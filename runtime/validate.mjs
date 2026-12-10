@@ -41,6 +41,24 @@ function collectClueRefs(cond, acc = new Set()) {
 
 // ------------------------------------------------------------------- canon
 
+function validateEntitySlots(entity, where) {
+  if (entity?.slots === undefined) return;
+  fail(isObject(entity.slots), `${where}.slots: 必须是对象`);
+  for (const [key, slot] of Object.entries(entity.slots)) {
+    const at = `${where}.slots.${key}`;
+    fail(isObject(slot), `${at}: 必须是对象`);
+    fail(isNonEmptyString(slot.label), `${at}.label: 不能为空`);
+    fail(['number', 'bool', 'string'].includes(slot.type), `${at}.type: 期望 number / bool / string`);
+    if (slot.type === 'number') {
+      fail(typeof slot.initial === 'number', `${at}.initial: 必须是数字`);
+      if (slot.min !== undefined) fail(typeof slot.min === 'number', `${at}.min: 必须是数字`);
+      if (slot.max !== undefined) fail(typeof slot.max === 'number', `${at}.max: 必须是数字`);
+    }
+    if (slot.type === 'bool') fail(typeof slot.initial === 'boolean', `${at}.initial: 必须是布尔值`);
+    if (slot.type === 'string') fail(typeof slot.initial === 'string', `${at}.initial: 必须是字符串`);
+  }
+}
+
 export function validateCanon(canon) {
   fail(isObject(canon), 'canon: 必须是对象');
   fail(isNonEmptyString(canon.id), 'canon.id: 不能为空');

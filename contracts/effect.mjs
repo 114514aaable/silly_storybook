@@ -18,6 +18,8 @@ export const EFFECT_OPS = Object.freeze([
   'story.set',
   'item.add',
   'item.consume',
+  'entity.set',
+  'entity.add',
 ]);
 
 export const narrativeEffectShape = obj(
