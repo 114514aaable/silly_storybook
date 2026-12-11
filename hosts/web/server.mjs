@@ -423,8 +423,8 @@ export function createServer(options = {}) {
           scene: {
             title: runtime.view.sceneTitle,
             zone: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.name ?? '',
-            entities: (runtime.view.scene?.entities ?? []).map((entity) => entity.name),
-            exits: (runtime.view.scene?.exits ?? []).map((exit) => exit.label),
+            entities: (runtime.view.scene?.entities ?? []).map((entity) => ({ id: entity.id, name: entity.name })),
+            exits: (runtime.view.scene?.exits ?? []).map((exit) => ({ id: exit.id ?? exit.label, label: exit.label })),
           },
           inventory,
           band: '相持',
@@ -447,8 +447,8 @@ export function createServer(options = {}) {
             scene: {
             title: runtime.view.sceneTitle,
             zone: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.name ?? '',
-            entities: (runtime.view.scene?.entities ?? []).map((entity) => entity.name),
-            exits: (runtime.view.scene?.exits ?? []).map((exit) => exit.label),
+            entities: (runtime.view.scene?.entities ?? []).map((entity) => ({ id: entity.id, name: entity.name })),
+            exits: (runtime.view.scene?.exits ?? []).map((exit) => ({ id: exit.id ?? exit.label, label: exit.label })),
           },
             inventory,
             band: '相持',

@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createStoryRuntime } from '../runtime/bootstrap.mjs';
@@ -17,6 +17,8 @@ test('观察者提案：effects 由引擎提交，并记录隐藏 meta', () => {
     outcome: 'success',
     narration: '你把铜钥匙放在吧台上。',
     effects: [{ op: 'item.consume', id: 'item.bronze_key', note: '钥匙离手。' }],
+    intent: '把钥匙放在吧台上',
+    refs: ['item.bronze_key', 'place.bar'],
   });
 
   assert.equal(outcome.accepted, true);
@@ -24,6 +26,8 @@ test('观察者提案：effects 由引擎提交，并记录隐藏 meta', () => {
   const last = rt.state.transcript.at(-1);
   assert.equal(last.actionId, 'say');
   assert.ok(last.meta.deltas.length > 0);
+  assert.equal(last.meta.intent, '把钥匙放在吧台上');
+  assert.deepEqual(last.meta.refs, ['item.bronze_key', 'place.bar']);
 });
 
 test('观察者提案：没有 effects 时也给可见反馈', () => {

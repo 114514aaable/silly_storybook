@@ -114,7 +114,10 @@ export function validateObserverOutput(raw, { allowed = [], allowedOps = [] } = 
     }
   }
 
-  return { ok: true, value: { outcome, narration, effects } };
+  const intent = typeof raw.intent === 'string' ? raw.intent.trim() : '';
+  const refs = Array.isArray(raw.refs) ? raw.refs.filter((ref) => typeof ref === 'string' && ref !== '') : [];
+
+  return { ok: true, value: { outcome, narration, effects, intent, refs } };
 }
 
 

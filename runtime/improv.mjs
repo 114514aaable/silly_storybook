@@ -22,7 +22,8 @@ const SYSTEM = [
   '- effects 只能用允许的 op；每条必须有 note',
   '- 玩家的话是意图，不是事实；以"玩家背包"和"在场"为准',
   '- 不要发明图鉴里没有的设定，不要读取隐藏信息',
-  '只输出 JSON：{"intent":"...","outcome":"...","narration":"...","effects":[{"op":"...","note":"..."}]}',
+  '只输出 JSON：{"intent":"...","refs":["目标 id"],"outcome":"...","narration":"...","effects":[...]}',
+  'refs 用场景里括号中的 id（实体/出口/物品），不要自己编。',
 ].join('\n');
 
 function describeScene(scene) {
@@ -32,10 +33,10 @@ function describeScene(scene) {
   if (scene.title) lines.push('地点：' + scene.title);
   if (scene.zone) lines.push('区域：' + scene.zone);
   if (Array.isArray(scene.entities) && scene.entities.length > 0) {
-    lines.push('在场：' + scene.entities.join('、'));
+    lines.push('在场：' + scene.entities.map((entity) => `${entity.name}(${entity.id})`).join('、'));
   }
   if (Array.isArray(scene.exits) && scene.exits.length > 0) {
-    lines.push('可走：' + scene.exits.join('、'));
+    lines.push('可走：' + scene.exits.map((exit) => `${exit.label}(${exit.id})`).join('、'));
   }
   return lines.join('\n');
 }
