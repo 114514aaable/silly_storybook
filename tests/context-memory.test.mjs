@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import { buildLane, prefixHit, resolveLane } from '../context/lanes.mjs';
 import { applyForgetting, isAnchor, profileFor, retentionScore, touch } from '../memory/forgetting.mjs';
+import { asTierProfile, estimateTokens, profileOf } from '../memory/profiles.mjs';
 
 test('车道：弱 AI 共用 shared，中/强 AI 各自独立', () => {
   assert.equal(resolveLane({ tier: 'weak', id: 'npc.a' }), 'lane.shared');
@@ -107,4 +108,26 @@ test('遗忘：touch 刷新时间后更不容易被忘', () => {
   const refreshed = touch(old, 20);
 
   assert.ok(retentionScore(refreshed, { turn: 20, halfLife: 8 }) > retentionScore(old, { turn: 20, halfLife: 8 }));
+});
+
+test('记忆档案：默认 average，未知档案报错', () => {
+  assert.equal(profileOf({}).name, 'average');
+  assert.equal(profileOf({ memoryProfile: 'sharp' }).capacity, 64);
+  assert.throws(() => profileOf({ memoryProfile: 'godlike' }), /未知记忆档案/);
+});
+
+test('记忆档案：容量排序 forgetful < average < sharp < eidetic', () => {
+  const order = ['forgetful', 'average', 'sharp', 'eidetic'].map((name) => profileOf({ memoryProfile: name }).capacity);
+  for (let index = 1; index < order.length; index += 1) {
+    assert.ok(order[index] > order[index - 1]);
+  }
+});
+
+test('记忆档案：可直接喂给遗忘算法，且能估 token', () => {
+  const profile = profileOf({ memoryProfile: 'sharp' });
+  const entries = Array.from({ length: 100 }, (_, index) => ({ id: `m${index}`, turn: 50, importance: 5 }));
+
+  const result = applyForgetting(entries, { turn: 50, profile: asTierProfile(profile) });
+  assert.equal(result.kept.length, profile.capacity);
+  assert.ok(estimateTokens(profile) > estimateTokens(profileOf({ memoryProfile: 'average' })));
 });
