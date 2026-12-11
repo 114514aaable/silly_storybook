@@ -866,18 +866,12 @@
             <span class="choice-key">${index + 1}</span>
           </button>`);
       });
-    } else {
-      view.choices.forEach((choice, index) => {
-        const glyph = state.theme.actions[choice.kind] ?? GLYPHS[choice.kind] ?? '·';
-        const dc = choice.check ? `<span class="choice-dc">DC ${choice.check.dc}</span>` : '';
-        buttons.push(`
-          <button type="button" class="choice" data-choice="${esc(choice.id)}" ${state.finished ? 'disabled' : ''}>
-            <span class="choice-glyph">${esc(glyph)}</span>
-            <span class="choice-label">${esc(choice.label)}</span>
-            ${dc}
-            <span class="choice-key">${index + 1}</span>
-          </button>`);
-      });
+    } else if (!view.finished) {
+      buttons.push(`
+        <div class="choice-empty">
+          <span>没有建议的选项，直接写你想做的事。</span>
+          <button type="button" class="choice-retry" data-refresh="1">再想想</button>
+        </div>`);
     }
 
     $('btnWait').disabled = !view.canWait || state.finished;
@@ -899,6 +893,15 @@
         if (!option) return;
         if (option.actionId) sendCommand({ kind: 'choose', choiceId: option.actionId });
         else sendText(option.intent);
+      });
+    });
+
+    list.querySelectorAll('button[data-refresh]').forEach((button) => {
+      button.addEventListener('click', () => {
+        state.optionsVersion = null;
+        state.options = null;
+        renderChoices();
+        requestOptions();
       });
     });
 

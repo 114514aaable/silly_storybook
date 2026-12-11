@@ -1148,3 +1148,22 @@ body.reduce-motion * { transition: none !important; animation: none !important; 
 }
 .thinking-line { display: flex; align-items: center; gap: 8px; }
 .thinking-line b { margin-left: auto; color: var(--ink-faint); font-weight: 400; }
+/* ---------------------------------------------------------------- 空选项 */
+
+.choice-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 4px;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+.choice-retry {
+  padding: 4px 10px;
+  border: 1px solid var(--panel-line);
+  background: none;
+  color: var(--ink-dim);
+  font-size: 12px;
+  cursor: pointer;
+}
+.choice-retry:hover { color: var(--ink); border-color: var(--accent); }
