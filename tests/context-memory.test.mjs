@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { buildLane, prefixHit, resolveLane } from '../context/lanes.mjs';
+import { applyForgetting, profileFor, retentionScore } from '../memory/forgetting.mjs';
+
+test('车道：弱 AI 共用 shared，中/强 AI 各自独立', () => {
+  assert.equal(resolveLane({ tier: 'weak', id: 'npc.a' }), 'lane.shared');
+  assert.equal(resolveLane({ id: 'npc.a' }), 'lane.shared');
+  assert.equal(resolveLane({ tier: 'mid', id: 'npc.a' }), 'lane.unit.npc.a');
+  assert.equal(resolveLane({ tier: 'strong', id: 'npc.a' }), 'lane.unit.npc.a');
+});
+
+test('车道：稳定部分不变时前缀命中，memory 增长只影响尾部', () => {
+  const base = { persona: '你是老板。', knowledge: '知道盐路。', scene: '吧台。', input: '倒酒。' };
+
+  const first = buildLane({ ...base, memory: '第 1 拍：他来了。' });
+  const second = buildLane({ ...base, memory: '第 1 拍：他来了。\n第 2 拍：他走了。' });
+
+  assert.equal(prefixHit(first, second).hit, true);
+
+  const changed = buildLane({ ...base, persona: '你是灰袍客人。' });
+  assert.equal(prefixHit(first, changed).hit, false);
+});
+
+test('遗忘：重要性高、时间近的记忆留下', () => {
+  const entries = [
+    { id: 'a', turn: 1, importance: 9, text: '她救过你' },
+    { id: 'b', turn: 1, importance: 0.1, text: '喝了杯水' },
+    { id: 'c', turn: 10, importance: 3, text: '刚发生的事' },
+  ];
+
+  const { kept, forgotten } = applyForgetting(entries, { turn: 10, tier: 'strong' });
+  const ids = kept.map((entry) => entry.id);
+
+  assert.ok(ids.includes('a'));
+  assert.ok(ids.includes('c'));
+  assert.ok(forgotten.some((entry) => entry.id === 'b'));
+});
+
+test('遗忘：强 AI 记得比中 AI 多', () => {
+  const entries = Array.from({ length: 30 }, (_, index) => ({
+    id: `m${index}`,
+    turn: index,
+    importance: 5,
+    text: `事件 ${index}`,
+  }));
+
+  const mid = applyForgetting(entries, { turn: 30, tier: 'mid' });
+  const strong = applyForgetting(entries, { turn: 30, tier: 'strong' });
+
+  assert.ok(strong.kept.length > mid.kept.length);
+});
+
+test('遗忘：半衰期越长，旧记忆衰减越慢', () => {
+  const entry = { turn: 0, importance: 10 };
+  const short = retentionScore(entry, { turn: 10, halfLife: 3 });
+  const long = retentionScore(entry, { turn: 10, halfLife: 24 });
+
+  assert.ok(long > short);
+});
+
+test('遗忘：容量上限生效且结果确定', () => {
+  const entries = Array.from({ length: 100 }, (_, index) => ({
+    id: `m${index}`,
+    turn: 50,
+    importance: 5,
+  }));
+
+  const first = applyForgetting(entries, { turn: 50, tier: 'weak' });
+  const second = applyForgetting(entries, { turn: 50, tier: 'weak' });
+
+  assert.equal(first.kept.length, profileFor('weak').capacity);
+  assert.deepEqual(first.kept.map((entry) => entry.id), second.kept.map((entry) => entry.id));
+});
