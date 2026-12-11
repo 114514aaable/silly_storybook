@@ -1073,16 +1073,25 @@
       const box = $('thinking');
       if (box) {
         box.hidden = !on;
+        const fill = $('thinkingFill');
         if (on) {
           const startedAt = Date.now();
           box.querySelector('b').textContent = '0s';
+          if (fill) fill.style.width = '4%';
           clearInterval(thinkTimer);
           thinkTimer = setInterval(() => {
-            box.querySelector('b').textContent = Math.floor((Date.now() - startedAt) / 1000) + 's';
-          }, 500);
+            const elapsed = Date.now() - startedAt;
+            box.querySelector('b').textContent = Math.floor(elapsed / 1000) + 's';
+            if (fill) {
+              // 纯视觉：快速到 60%，再缓慢逼近 92%，与真实进度无关
+              const pct = 4 + 88 * (1 - Math.exp(-elapsed / 7000));
+              fill.style.width = Math.min(92, pct).toFixed(1) + '%';
+            }
+          }, 300);
         } else {
           clearInterval(thinkTimer);
           thinkTimer = null;
+          if (fill) fill.style.width = '100%';
         }
       }
       $('intentSend').disabled = on;
