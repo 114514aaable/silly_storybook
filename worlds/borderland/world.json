@@ -1,0 +1,98 @@
+{
+  "id": "borderland",
+  "name": "盐与灰",
+  "nations": [
+    {
+      "id": "nation.salt",
+      "name": "盐盟",
+      "capital": "region.saltport",
+      "biome": "coast",
+      "relations": { "nation.ash": "tense" },
+      "codex": ["institution.salt-guild", "custom.tide-festival"]
+    },
+    {
+      "id": "nation.ash",
+      "name": "灰原",
+      "capital": "region.ashkeep",
+      "biome": "highland",
+      "relations": { "nation.salt": "hostile" },
+      "codex": ["institution.clan-oath", "custom.snow-silence"]
+    }
+  ],
+  "biomes": {
+    "coast": {
+      "name": "海岸",
+      "hazards": ["风暴", "涨潮"],
+      "resources": ["盐", "鱼"],
+      "encounters": ["creature.gull", "creature.smuggler"]
+    },
+    "marsh": {
+      "name": "湿地",
+      "hazards": ["瘴气", "迷路"],
+      "resources": ["药草", "泥炭"],
+      "encounters": ["creature.leech", "creature.wisp"]
+    },
+    "highland": {
+      "name": "高地",
+      "hazards": ["雪盲", "落石"],
+      "resources": ["铁矿", "雪莲"],
+      "encounters": ["creature.wolf", "creature.bandit"]
+    },
+    "forest": {
+      "name": "森林",
+      "hazards": ["迷路", "野火"],
+      "resources": ["木材", "菌菇"],
+      "encounters": ["creature.boar", "creature.poacher"]
+    }
+  },
+  "regions": [
+    {
+      "id": "region.saltport",
+      "name": "盐港",
+      "nation": "nation.salt",
+      "biome": "coast",
+      "grid": [0, 0],
+      "adjacent": ["region.salt-marsh", "region.greenwood"],
+      "landmark": "town.saltport",
+      "ecology": ["creature.gull", "creature.smuggler"]
+    },
+    {
+      "id": "region.salt-marsh",
+      "name": "盐沼",
+      "nation": "nation.salt",
+      "biome": "marsh",
+      "grid": [0, 1],
+      "adjacent": ["region.saltport", "region.greenwood"],
+      "ecology": ["creature.leech", "creature.wisp"]
+    },
+    {
+      "id": "region.greenwood",
+      "name": "绿林",
+      "nation": "nation.salt",
+      "biome": "forest",
+      "grid": [1, 0],
+      "adjacent": ["region.saltport", "region.salt-marsh", "region.ash-pass"],
+      "ecology": ["creature.boar", "creature.poacher"]
+    },
+    {
+      "id": "region.ash-pass",
+      "name": "灰隘",
+      "nation": "nation.ash",
+      "biome": "highland",
+      "grid": [2, 0],
+      "adjacent": ["region.greenwood", "region.ashkeep"],
+      "gate": { "requires": ["fact.papers"], "reason": "灰原的关卡要看通行文书。" },
+      "ecology": ["creature.wolf", "creature.bandit"]
+    },
+    {
+      "id": "region.ashkeep",
+      "name": "灰堡",
+      "nation": "nation.ash",
+      "biome": "highland",
+      "grid": [2, 1],
+      "adjacent": ["region.ash-pass"],
+      "landmark": "town.ashkeep",
+      "ecology": ["creature.wolf"]
+    }
+  ]
+}
