@@ -20,6 +20,7 @@ import { loadCatalog } from '../../content/loader.mjs';
 import { loadCodex } from '../../codex/loader.mjs';
 import { EFFECT_OPS } from '../../contracts/effect.mjs';
 import { matchChoice, proposeImprov } from '../../runtime/improv.mjs';
+import { suggestOptions } from '../../runtime/options.mjs';
 import { sanitizeEffects, validateObserverOutput } from '../../runtime/observer.mjs';
 import { createStoryRuntime } from '../../runtime/bootstrap.mjs';
 import { buildShelfModel, storyMetaOf } from '../../runtime/menu.mjs';
@@ -397,6 +398,42 @@ export function createServer(options = {}) {
         const runtime = requireStory(app);
         const limit = Number.parseInt(url.searchParams.get('limit') ?? '20', 10);
         sendJson(response, 200, runtime.query({ kind: 'journal', limit: Number.isInteger(limit) ? limit : 20 }));
+        return;
+      }
+
+      if (request.method === 'POST' && url.pathname === '/api/options') {
+        const runtime = requireStory(app);
+        if (!args.llm.key) {
+          sendJson(response, 200, { options: [] });
+          return;
+        }
+
+        const key = runtime.content.id + ':' + runtime.state.version;
+        app.optionCache = app.optionCache ?? new Map();
+        if (app.optionCache.has(key)) {
+          sendJson(response, 200, { options: app.optionCache.get(key) });
+          return;
+        }
+
+        const inventory = Object.entries(runtime.state.inventory ?? {})
+          .filter(([, count]) => count > 0)
+          .map(([id, count]) => ({ id, name: id.replace(/^item\./, ''), count }));
+
+        const result = await suggestOptions({
+          config: { base: args.llm.base, model: args.llm.model, apiKey: args.llm.key },
+          scene: {
+            title: runtime.view.sceneTitle,
+            zone: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.name ?? '',
+            entities: (runtime.view.scene?.entities ?? []).map((entity) => ({ id: entity.id, name: entity.name })),
+          },
+          actions: runtime.choices.map((choice) => ({ id: choice.id, label: choice.label })),
+          inventory,
+          recent: runtime.state.transcript.slice(-3).map((entry) => entry.text),
+        });
+
+        const options = result.ok ? result.value : [];
+        app.optionCache.set(key, options);
+        sendJson(response, 200, { options });
         return;
       }
 

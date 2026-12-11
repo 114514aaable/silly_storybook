@@ -23,6 +23,8 @@
     codexType: 'all',
     codexSelected: null,
     thinking: false,
+    options: null,
+    optionsVersion: null,
     panel: 'flags',
     journal: null,
     saves: [],
@@ -163,6 +165,7 @@
     else if (state.view) {
       renderGame();
       renderActivity();
+      requestOptions();
     }
   }
 
@@ -780,6 +783,66 @@
     $('bagHint').textContent = `${view.clues.length} 件`;
   }
 
+  let thinkTimer = null;
+
+  function setThinking(on) {
+    state.thinking = on;
+    const box = $('thinking');
+    if (box) {
+      box.hidden = !on;
+      const fill = $('thinkingFill');
+      if (on) {
+        const startedAt = Date.now();
+        box.querySelector('b').textContent = '0s';
+        if (fill) fill.style.width = '4%';
+        clearInterval(thinkTimer);
+        thinkTimer = setInterval(() => {
+          const elapsed = Date.now() - startedAt;
+          box.querySelector('b').textContent = Math.floor(elapsed / 1000) + 's';
+          if (fill) {
+            const pct = 4 + 88 * (1 - Math.exp(-elapsed / 7000));
+            fill.style.width = Math.min(92, pct).toFixed(1) + '%';
+          }
+        }, 300);
+      } else {
+        clearInterval(thinkTimer);
+        thinkTimer = null;
+        if (fill) fill.style.width = '100%';
+      }
+    }
+    $('intentSend').disabled = on;
+    $('intentInput').disabled = on;
+  }
+
+  function sendText(text) {
+    if (state.offline || state.thinking) return;
+    setThinking(true);
+    api('/api/say', { text })
+      .then(applyPayload)
+      .catch((error) => toast(`观察者：${error.message}`))
+      .finally(() => setThinking(false));
+  }
+
+  function requestOptions() {
+    if (state.offline || state.screen !== 'story' || !state.view) return;
+    const version = state.view.version;
+    if (state.optionsVersion === version) return;
+
+    state.optionsVersion = version;
+    state.options = null;
+
+    api('/api/options', {})
+      .then((payload) => {
+        if (payload && Array.isArray(payload.options) && payload.options.length > 0) {
+          state.options = payload.options;
+          renderChoices();
+        }
+      })
+      .catch(() => {
+        // 生成失败就退回作者选项
+      });
+  }
+
   function renderChoices() {
     const { view } = state;
     const buttons = [];
@@ -792,17 +855,30 @@
         </button>`);
     }
 
-    view.choices.forEach((choice, index) => {
-      const glyph = state.theme.actions[choice.kind] ?? GLYPHS[choice.kind] ?? '·';
-      const dc = choice.check ? `<span class="choice-dc">DC ${choice.check.dc}</span>` : '';
-      buttons.push(`
-        <button type="button" class="choice" data-choice="${esc(choice.id)}" ${state.finished ? 'disabled' : ''}>
-          <span class="choice-glyph">${esc(glyph)}</span>
-          <span class="choice-label">${esc(choice.label)}</span>
-          ${dc}
-          <span class="choice-key">${index + 1}</span>
-        </button>`);
-    });
+    const suggested = Array.isArray(state.options) && state.options.length > 0 ? state.options : null;
+
+    if (suggested) {
+      suggested.forEach((option, index) => {
+        buttons.push(`
+          <button type="button" class="choice is-suggested" data-suggest="${index}" ${state.finished ? 'disabled' : ''}>
+            <span class="choice-glyph">✦</span>
+            <span class="choice-label">${esc(option.label)}</span>
+            <span class="choice-key">${index + 1}</span>
+          </button>`);
+      });
+    } else {
+      view.choices.forEach((choice, index) => {
+        const glyph = state.theme.actions[choice.kind] ?? GLYPHS[choice.kind] ?? '·';
+        const dc = choice.check ? `<span class="choice-dc">DC ${choice.check.dc}</span>` : '';
+        buttons.push(`
+          <button type="button" class="choice" data-choice="${esc(choice.id)}" ${state.finished ? 'disabled' : ''}>
+            <span class="choice-glyph">${esc(glyph)}</span>
+            <span class="choice-label">${esc(choice.label)}</span>
+            ${dc}
+            <span class="choice-key">${index + 1}</span>
+          </button>`);
+      });
+    }
 
     $('btnWait').disabled = !view.canWait || state.finished;
 
@@ -812,9 +888,20 @@
 
     const list = $('choiceList');
     list.innerHTML = buttons.join('');
+
     list.querySelectorAll('button[data-choice]').forEach((button) => {
       button.addEventListener('click', () => sendCommand({ kind: 'choose', choiceId: button.dataset.choice }));
     });
+
+    list.querySelectorAll('button[data-suggest]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const option = (state.options ?? [])[Number(button.dataset.suggest)];
+        if (!option) return;
+        if (option.actionId) sendCommand({ kind: 'choose', choiceId: option.actionId });
+        else sendText(option.intent);
+      });
+    });
+
     list.querySelectorAll('button[data-menu]').forEach((button) => {
       button.addEventListener('click', backToShelf);
     });
@@ -1066,50 +1153,15 @@
 
     $('activityExit').addEventListener('click', () => sendCommand({ kind: 'activity.exit' }));
 
-    let thinkTimer = null;
-
-    const setThinking = (on) => {
-      state.thinking = on;
-      const box = $('thinking');
-      if (box) {
-        box.hidden = !on;
-        const fill = $('thinkingFill');
-        if (on) {
-          const startedAt = Date.now();
-          box.querySelector('b').textContent = '0s';
-          if (fill) fill.style.width = '4%';
-          clearInterval(thinkTimer);
-          thinkTimer = setInterval(() => {
-            const elapsed = Date.now() - startedAt;
-            box.querySelector('b').textContent = Math.floor(elapsed / 1000) + 's';
-            if (fill) {
-              // 纯视觉：快速到 60%，再缓慢逼近 92%，与真实进度无关
-              const pct = 4 + 88 * (1 - Math.exp(-elapsed / 7000));
-              fill.style.width = Math.min(92, pct).toFixed(1) + '%';
-            }
-          }, 300);
-        } else {
-          clearInterval(thinkTimer);
-          thinkTimer = null;
-          if (fill) fill.style.width = '100%';
-        }
-      }
-      $('intentSend').disabled = on;
-      $('intentInput').disabled = on;
-    };
-
     const sendIntent = () => {
       if (state.thinking) return;
       const input = $('intentInput');
       const text = input?.value.trim();
       if (!text) return;
       input.value = '';
-      setThinking(true);
-      api('/api/say', { text })
-        .then(applyPayload)
-        .catch((error) => toast(`观察者：${error.message}`))
-        .finally(() => setThinking(false));
+      sendText(text);
     };
+
     $('intentSend').addEventListener('click', sendIntent);
     $('intentInput').addEventListener('keydown', (event) => {
       if (event.key === 'Enter') sendIntent();
