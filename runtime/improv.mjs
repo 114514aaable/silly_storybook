@@ -35,6 +35,9 @@ function describeScene(scene) {
   if (Array.isArray(scene.entities) && scene.entities.length > 0) {
     lines.push('在场：' + scene.entities.map((entity) => `${entity.name}(${entity.id})`).join('、'));
   }
+  if (Array.isArray(scene.actions) && scene.actions.length > 0) {
+    lines.push('可做：' + scene.actions.map((action) => action.label + '(' + action.id + ')').join('、'));
+  }
   if (Array.isArray(scene.exits) && scene.exits.length > 0) {
     lines.push('可走：' + scene.exits.map((exit) => `${exit.label}(${exit.id})`).join('、'));
   }
