@@ -11,7 +11,7 @@
  */
 
 import http from 'node:http';
-import { readFile, writeFile } from 'node:fs/promises';
+import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +20,7 @@ import { loadCatalog } from '../../content/loader.mjs';
 import { loadCodex } from '../../codex/loader.mjs';
 import { EFFECT_OPS } from '../../contracts/effect.mjs';
 import { proposeImprov } from '../../runtime/improv.mjs';
+import { sanitizeEffects, validateObserverOutput } from '../../runtime/observer.mjs';
 import { createStoryRuntime } from '../../runtime/bootstrap.mjs';
 import { buildShelfModel, storyMetaOf } from '../../runtime/menu.mjs';
 import { FileSaveRepository } from '../file-save-repository.mjs';
@@ -419,7 +420,12 @@ export function createServer(options = {}) {
         let proposal = await proposeImprov({
           config: { base: args.llm.base, model: args.llm.model, apiKey: args.llm.key },
           text,
-          scene: runtime.view.sceneTitle,
+          scene: {
+            title: runtime.view.sceneTitle,
+            zone: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.name ?? '',
+            entities: (runtime.view.scene?.entities ?? []).map((entity) => entity.name),
+            exits: (runtime.view.scene?.exits ?? []).map((exit) => exit.label),
+          },
           inventory,
           band: '相持',
           allowed: ['auto-success', 'success', 'costly-success', 'failure', 'disaster', 'miracle'],
@@ -427,10 +433,23 @@ export function createServer(options = {}) {
         });
 
         if (!proposal.ok) {
+          // 不重试：清洗掉字段不全的 effect，保留模型给出的结局与叙述
+          proposal = validateObserverOutput(sanitizeEffects(proposal.raw, EFFECT_OPS), {
+            allowed: ['auto-success', 'success', 'costly-success', 'failure', 'disaster', 'miracle'],
+            allowedOps: EFFECT_OPS,
+          });
+        }
+
+        if (!proposal.ok) {
           proposal = await proposeImprov({
             config: { base: args.llm.base, model: args.llm.model, apiKey: args.llm.key },
             text,
-            scene: runtime.view.sceneTitle,
+            scene: {
+            title: runtime.view.sceneTitle,
+            zone: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.name ?? '',
+            entities: (runtime.view.scene?.entities ?? []).map((entity) => entity.name),
+            exits: (runtime.view.scene?.exits ?? []).map((exit) => exit.label),
+          },
             inventory,
             band: '相持',
             allowed: ['auto-success', 'success', 'costly-success', 'failure', 'disaster', 'miracle'],

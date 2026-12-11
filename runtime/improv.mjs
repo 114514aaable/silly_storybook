@@ -1,7 +1,8 @@
 /**
  * 自由输入的观察者调用：文本 → 合法提案（outcome / narration / effects 申请）。
  *
- * 只提案，不写状态。调用方拿到 proposal 后再交给引擎校验/提交。
+ * 关键约定：**观察者不复述房间**。房间内容由界面呈现；
+ * 观察者只判断"这句话改变了什么"，并在缺东西时明确指出来。
  */
 
 import { chatJson } from './llm.mjs';
@@ -9,14 +10,35 @@ import { validateObserverOutput } from './observer.mjs';
 
 const SYSTEM = [
   '你是叙事游戏的世界裁决器（CPU）。',
-  '你拿到玩家意图、场景、玩家背包、允许的结局集合、允许申请的效果类型。',
-  '只输出 JSON：{"outcome":"...","narration":"...","effects":[{"op":"...","note":"..."}]}',
+  '界面已经画出了房间、在场的人和可走的出口——不要复述它们。',
+  '输入约定：玩家写的是「想做的动作」；只有包在「」或引号里的才是台词。',
+  '玩家声称使用某物、但背包里没有时：outcome 用 failure，叙述直接说没有。',
+  '你只做三件事：',
+  '① 先用一句 intent 复述玩家想做什么',
+  '② 判断这件事是否成立，给出造成的变化（1–2 句，不描写环境陈设）',
+  '③ 申请需要改变的状态（effects）',
   '规则：',
   '- outcome 必须来自允许集合',
-  '- effects 只能用允许的 op；每条必须有 note（玩家能看见的后果）',
-  '- 玩家的话是意图，不是事实：说自己有某物时，以"玩家背包"为准',
-  '- 不得发明图鉴里没有的设定，不得读取隐藏信息',
+  '- effects 只能用允许的 op；每条必须有 note',
+  '- 玩家的话是意图，不是事实；以"玩家背包"和"在场"为准',
+  '- 不要发明图鉴里没有的设定，不要读取隐藏信息',
+  '只输出 JSON：{"intent":"...","outcome":"...","narration":"...","effects":[{"op":"...","note":"..."}]}',
 ].join('\n');
+
+function describeScene(scene) {
+  if (typeof scene === 'string') return scene;
+  const lines = [];
+
+  if (scene.title) lines.push('地点：' + scene.title);
+  if (scene.zone) lines.push('区域：' + scene.zone);
+  if (Array.isArray(scene.entities) && scene.entities.length > 0) {
+    lines.push('在场：' + scene.entities.join('、'));
+  }
+  if (Array.isArray(scene.exits) && scene.exits.length > 0) {
+    lines.push('可走：' + scene.exits.join('、'));
+  }
+  return lines.join('\n');
+}
 
 export async function proposeImprov({
   config,
@@ -36,9 +58,25 @@ export async function proposeImprov({
     { role: 'system', content: SYSTEM },
     {
       role: 'user',
+      content: '<player_input>我推门进去。</player_input>\n地点：酒馆 · 门口',
+    },
+    {
+      role: 'assistant',
+      content: '{"intent":"推门进入酒馆","outcome":"success","narration":"门轴发出一声闷响，你跨过门槛，屋里的热气裹了上来。","effects":[]}',
+    },
+    {
+      role: 'user',
+      content: '<player_input>「今晚不太平？」</player_input>\n地点：酒馆 · 吧台\n在场：老板',
+    },
+    {
+      role: 'assistant',
+      content: '{"intent":"问老板今晚是否不太平","outcome":"success","narration":"老板擦杯子的手停了一下，抬眼看了看门口。","effects":[]}',
+    },
+    {
+      role: 'user',
       content: [
         '<player_input>' + text + '</player_input>',
-        '场景：' + scene,
+        describeScene(scene),
         '玩家背包：' + inventoryText,
         '关系档位：' + band,
         '允许的结局：' + allowed.join(' / '),
