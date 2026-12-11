@@ -1077,6 +1077,7 @@
       if (event.key === 'Enter') sendIntent();
     });
 
+    $('codexCorner').addEventListener('click', openCodex);
     $('codexClose').addEventListener('click', closeCodex);
     $('codexSearch').addEventListener('input', () => renderCodexOverlay());
     document.addEventListener('keydown', (event) => {
