@@ -42,6 +42,7 @@ async function readSettings(configPath = SETTINGS_PATH) {
     return {
       enabledPacks: Array.isArray(raw.enabledPacks) ? raw.enabledPacks : PACK_CATALOG.map((pack) => pack.id),
       ui: { font: 'md', motion: true, ...(raw.ui ?? {}) },
+      llm: raw.llm ?? null,
     };
   } catch {
     return { enabledPacks: PACK_CATALOG.map((pack) => pack.id), ui: { font: 'md', motion: true } };
@@ -556,6 +557,10 @@ export function createServer(options = {}) {
       const settings = await readSettings(args.settingsConfig);
       app.enabledPacks = settings.enabledPacks;
       app.ui = settings.ui;
+
+      if (settings.llm && settings.llm.key) {
+        args.llm = { ...args.llm, ...settings.llm };
+      }
       return new Promise((resolve) => {
         server.listen(args.port, args.host, () => resolve(server.address()));
       });
