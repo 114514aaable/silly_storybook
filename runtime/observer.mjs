@@ -95,6 +95,23 @@ export function validateObserverOutput(raw, { allowed = [], allowedOps = [] } = 
     if (typeof effect.note !== 'string' || effect.note.trim() === '') {
       return { ok: false, error: 'effects[' + index + '] 缺少 note' };
     }
+
+    const need = {
+      'fact.set': ['key'],
+      'clock.advance': ['key'],
+      'clock.set': ['key'],
+      'clue.reveal': ['id'],
+      'item.add': ['id'],
+      'item.consume': ['id'],
+      'entity.set': ['entity', 'key'],
+      'entity.add': ['entity', 'key'],
+    }[effect.op] ?? [];
+
+    for (const field of need) {
+      if (typeof effect[field] !== 'string' || effect[field].trim() === '') {
+        return { ok: false, error: 'effects[' + index + '] 缺少 ' + field };
+      }
+    }
   }
 
   return { ok: true, value: { outcome, narration, effects } };

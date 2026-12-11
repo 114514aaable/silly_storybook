@@ -26,6 +26,7 @@ export async function proposeImprov({
   band = '相持',
   allowed = [],
   allowedOps = [],
+  retryHint = '',
 }) {
   const inventoryText = inventory.length > 0
     ? inventory.map((item) => `${item.name ?? item.id}×${item.count ?? 1}`).join('、')
@@ -42,7 +43,7 @@ export async function proposeImprov({
         '关系档位：' + band,
         '允许的结局：' + allowed.join(' / '),
         '允许申请的效果：' + allowedOps.join(' / '),
-        '请给出结果。',
+        retryHint ? '上次输出不合法：' + retryHint + '，请修正后重新输出。' : '请给出结果。',
       ].join('\n'),
     },
   ];

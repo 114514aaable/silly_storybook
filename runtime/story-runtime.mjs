@@ -241,6 +241,47 @@ export class StoryRuntime {
     return outcome;
   }
 
+  /** 观察者提案：只接受已校验的 outcome + effects，由引擎提交。 */
+  submitImprov({ outcome: label, narration, effects = [] }) {
+    if (!['auto-success', 'success', 'costly-success', 'failure', 'disaster', 'miracle'].includes(label)) {
+      throw new Error(`未知结局：${label}`);
+    }
+    if (typeof narration !== 'string' || narration.trim() === '') {
+      throw new Error('观察者提案缺少 narration');
+    }
+
+    // 观察者可能漏写时钟 label：用 canon 里的名字补上
+    const normalized = effects.map((effect) => {
+      if ((effect.op === 'clock.advance' || effect.op === 'clock.set') && !effect.label) {
+        return { ...effect, label: this.canon.clocks[effect.key]?.name ?? String(effect.key) };
+      }
+      return effect;
+    });
+
+    const applied = applyNarrativeEffects(this.state, normalized);
+    const observations = applied.observations.length > 0 ? applied.observations : ['（这句话没有改变什么。）'];
+
+    this.#passTime(1);
+    this.state.turn += 1;
+    this.state.version += 1;
+
+    const outcome = this.#composeOutcome({
+      narration,
+      observations,
+      deltas: applied.deltas,
+      hooks: [],
+      risks: applied.risks,
+      patches: applied.patches,
+      node: this.node,
+      next: null,
+      roll: null,
+    });
+
+    this.#record(outcome, { kind: 'action', actionId: 'say', command: { kind: 'say', text: narration } });
+    this.lastOutcome = outcome;
+    return outcome;
+  }
+
   /** 自由输入：先退化为"按措辞匹配选项"，观察者接入前不猜测世界。 */
   #say(command) {
     const text = String(command.text ?? '').trim();

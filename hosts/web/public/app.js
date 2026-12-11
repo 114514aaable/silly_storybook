@@ -1070,7 +1070,9 @@
       const text = input?.value.trim();
       if (!text) return;
       input.value = '';
-      sendCommand({ kind: 'say', text });
+      api('/api/say', { text })
+        .then(applyPayload)
+        .catch((error) => toast(`观察者：${error.message}`));
     };
     $('intentSend').addEventListener('click', sendIntent);
     $('intentInput').addEventListener('keydown', (event) => {

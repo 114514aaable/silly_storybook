@@ -18,6 +18,8 @@ import { fileURLToPath } from 'node:url';
 
 import { loadCatalog } from '../../content/loader.mjs';
 import { loadCodex } from '../../codex/loader.mjs';
+import { EFFECT_OPS } from '../../contracts/effect.mjs';
+import { proposeImprov } from '../../runtime/improv.mjs';
 import { createStoryRuntime } from '../../runtime/bootstrap.mjs';
 import { buildShelfModel, storyMetaOf } from '../../runtime/menu.mjs';
 import { FileSaveRepository } from '../file-save-repository.mjs';
@@ -305,6 +307,11 @@ export function createServer(options = {}) {
     saveDir: SAVE_DIR,
     windowConfig: WINDOW_CONFIG,
     settingsConfig: SETTINGS_PATH,
+    llm: {
+      base: process.env.OBSERVER_LLM_BASE ?? 'https://api.deepseek.com/v1',
+      model: process.env.OBSERVER_LLM_MODEL ?? 'deepseek-flash',
+      key: process.env.OBSERVER_LLM_KEY ?? '',
+    },
     allowQuit: true,
     ...options,
   };
@@ -388,6 +395,57 @@ export function createServer(options = {}) {
         const runtime = requireStory(app);
         const limit = Number.parseInt(url.searchParams.get('limit') ?? '20', 10);
         sendJson(response, 200, runtime.query({ kind: 'journal', limit: Number.isInteger(limit) ? limit : 20 }));
+        return;
+      }
+
+      if (request.method === 'POST' && url.pathname === '/api/say') {
+        const runtime = requireStory(app);
+        const body = await readJsonBody(request);
+        const text = String(body.text ?? '').trim();
+
+        if (text === '') {
+          sendJson(response, 400, { error: { code: 'say.empty', message: '说点什么吧。' } });
+          return;
+        }
+        if (!args.llm.key) {
+          sendJson(response, 503, { error: { code: 'llm.no_key', message: '没有配置模型密钥。' } });
+          return;
+        }
+
+        const inventory = Object.entries(runtime.state.inventory ?? {})
+          .filter(([, count]) => count > 0)
+          .map(([id, count]) => ({ id, name: id.replace(/^item\./, ''), count }));
+
+        let proposal = await proposeImprov({
+          config: { base: args.llm.base, model: args.llm.model, apiKey: args.llm.key },
+          text,
+          scene: runtime.view.sceneTitle,
+          inventory,
+          band: '相持',
+          allowed: ['auto-success', 'success', 'costly-success', 'failure', 'disaster', 'miracle'],
+          allowedOps: EFFECT_OPS,
+        });
+
+        if (!proposal.ok) {
+          proposal = await proposeImprov({
+            config: { base: args.llm.base, model: args.llm.model, apiKey: args.llm.key },
+            text,
+            scene: runtime.view.sceneTitle,
+            inventory,
+            band: '相持',
+            allowed: ['auto-success', 'success', 'costly-success', 'failure', 'disaster', 'miracle'],
+            allowedOps: EFFECT_OPS,
+            retryHint: proposal.error,
+          });
+        }
+
+        if (!proposal.ok) {
+          sendJson(response, 422, { error: { code: 'observer.rejected', message: proposal.error } });
+          return;
+        }
+
+        const outcome = runtime.submitImprov(proposal.value);
+        sendJson(response, 200, await appPayload(app, args.windowConfig, { outcome }));
         return;
       }
 
