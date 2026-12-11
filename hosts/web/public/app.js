@@ -19,6 +19,9 @@
     ui: { font: 'md', motion: true },
     history: [],
     codex: { entries: [] },
+    codexOpen: false,
+    codexType: 'all',
+    codexSelected: null,
     panel: 'flags',
     journal: null,
     saves: [],
@@ -816,6 +819,77 @@
     });
   }
 
+  // ------------------------------------------------------------ 图鉴窗口
+
+  const CODEX_TYPE_LABELS = {
+    institution: '制度',
+    custom: '风俗',
+    place: '地点',
+    secret: '秘闻',
+    mechanic: '机制',
+    creature: '生物',
+    item: '物品',
+  };
+
+  function codexType(entry) {
+    return String(entry.type ?? '').split('.').pop() || 'misc';
+  }
+
+  function openCodex() {
+    state.codexOpen = true;
+    $('codexOverlay').hidden = false;
+    state.codexType = state.codexType ?? 'all';
+    renderCodexOverlay();
+    $('codexSearch').focus();
+  }
+
+  function closeCodex() {
+    state.codexOpen = false;
+    $('codexOverlay').hidden = true;
+  }
+
+  function renderCodexOverlay() {
+    const entries = state.codex?.entries ?? [];
+    const types = [...new Set(entries.map(codexType))].sort();
+    const activeType = state.codexType ?? 'all';
+    const query = ($('codexSearch').value ?? '').trim();
+    const selected = state.codexSelected;
+
+    $('codexTypes').innerHTML = ['all', ...types]
+      .map((type) => `<button type="button" class="codex-type${type === activeType ? ' is-on' : ''}" data-type="${type}">${type === 'all' ? '全部' : (CODEX_TYPE_LABELS[type] ?? type)}</button>`)
+      .join('');
+
+    $('codexTypes').querySelectorAll('[data-type]').forEach((button) => {
+      button.addEventListener('click', () => {
+        state.codexType = button.dataset.type;
+        state.codexSelected = null;
+        renderCodexOverlay();
+      });
+    });
+
+    const list = entries.filter((entry) => {
+      if (activeType !== 'all' && codexType(entry) !== activeType) return false;
+      if (query === '') return true;
+      return entry.summary.includes(query) || String(entry.body ?? '').includes(query);
+    });
+
+    $('codexList').innerHTML = list.length === 0
+      ? '<li class="codex-item">没有匹配的条目</li>'
+      : list.map((entry) => `<li class="codex-item${entry.id === selected ? ' is-on' : ''}" data-id="${esc(entry.id)}">${esc(entry.summary)}</li>`).join('');
+
+    $('codexList').querySelectorAll('[data-id]').forEach((item) => {
+      item.addEventListener('click', () => {
+        state.codexSelected = item.dataset.id;
+        renderCodexOverlay();
+      });
+    });
+
+    const current = list.find((entry) => entry.id === selected) ?? list[0] ?? null;
+    $('codexContent').innerHTML = current
+      ? `<h3>${esc(current.summary)}</h3><p class="codex-meta">${esc(CODEX_TYPE_LABELS[codexType(current)] ?? codexType(current))}</p><p>${esc(current.body || '（暂无正文）')}</p>`
+      : '<p>从左侧选一个分类，或者换个关键词。</p>';
+  }
+
   function renderPanels() {
     const { view } = state;
     document.querySelectorAll('.tab').forEach((tab) => {
@@ -823,14 +897,6 @@
     });
 
     const body = $('tabBody');
-
-    if (state.panel === 'codex') {
-      const entries = state.codex?.entries ?? [];
-      body.innerHTML = entries.length === 0
-        ? '<div class="codex-empty">图鉴还没有条目。</div>'
-        : entries.map((entry) => '<div class="codex-entry"><div class="codex-title">' + esc(entry.summary) + '</div><div class="codex-body">' + esc(entry.body) + '</div></div>').join('');
-      return;
-    }
 
     if (state.panel === 'flags') {
       body.innerHTML = view.flags.length === 0
@@ -917,6 +983,10 @@
 
     document.querySelectorAll('.tab').forEach((tab) => {
       tab.addEventListener('click', () => {
+        if (tab.dataset.panel === 'codex') {
+          openCodex();
+          return;
+        }
         state.panel = tab.dataset.panel;
         if (state.panel === 'journal') state.journal = null;
         renderPanels();
@@ -964,6 +1034,12 @@
     $('intentSend').addEventListener('click', sendIntent);
     $('intentInput').addEventListener('keydown', (event) => {
       if (event.key === 'Enter') sendIntent();
+    });
+
+    $('codexClose').addEventListener('click', closeCodex);
+    $('codexSearch').addEventListener('input', () => renderCodexOverlay());
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && state.codexOpen) closeCodex();
     });
 
     $('bookBack').addEventListener('click', () => {

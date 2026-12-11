@@ -1009,3 +1009,78 @@ body.reduce-motion * { transition: none !important; animation: none !important; 
 .codex-title { font-size: 13px; color: var(--ink); margin-bottom: 4px; }
 .codex-body { font-size: 12px; line-height: 1.7; color: var(--ink-dim); }
 .codex-empty { font-size: 12px; color: var(--ink-faint); }
+/* ---------------------------------------------------------------- 图鉴窗口 */
+
+.codex-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(2, 4, 8, 0.72);
+}
+.codex-overlay[hidden] { display: none; }
+
+.codex-window {
+  width: min(1000px, 88vw);
+  height: min(640px, 82vh);
+  display: flex;
+  flex-direction: column;
+  background: #0d1118;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+}
+
+.codex-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+}
+.codex-head h2 { margin: 0; font-size: 16px; color: var(--ink); letter-spacing: 0.2em; }
+.codex-head input {
+  flex: 1;
+  max-width: 320px;
+  margin-left: auto;
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--ink);
+  font-size: 12px;
+  outline: none;
+}
+.codex-head button {
+  padding: 6px 12px;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--ink-dim);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.codex-cols { flex: 1; display: grid; grid-template-columns: 150px 240px 1fr; min-height: 0; }
+.codex-types { border-right: 1px solid rgba(255,255,255,.08); padding: 10px 0; overflow: auto; }
+.codex-type {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 14px;
+  background: none;
+  border: 0;
+  color: var(--ink-dim);
+  font-size: 12px;
+  cursor: pointer;
+}
+.codex-type.is-on, .codex-type:hover { color: var(--ink); background: rgba(127, 179, 213, 0.10); }
+
+.codex-list { margin: 0; padding: 8px 0; list-style: none; overflow: auto; border-right: 1px solid rgba(255,255,255,.08); }
+.codex-item { padding: 8px 14px; font-size: 12px; color: var(--ink-dim); cursor: pointer; line-height: 1.5; }
+.codex-item:hover { background: rgba(255,255,255,.04); color: var(--ink); }
+.codex-item.is-on { color: var(--ink); background: rgba(127, 179, 213, 0.12); }
+
+.codex-content { padding: 18px 22px; overflow: auto; }
+.codex-content h3 { margin: 0 0 10px; font-family: var(--serif); font-size: 20px; color: var(--ink); }
+.codex-content p { margin: 0 0 12px; font-size: 13px; line-height: 1.8; color: var(--ink-dim); }
+.codex-meta { font-size: 11px; color: var(--ink-faint); letter-spacing: 0.08em; }

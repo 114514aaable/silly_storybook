@@ -138,5 +138,19 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 <script src="./app.js"></script>
+  <div class="codex-overlay" id="codexOverlay" hidden>
+    <div class="codex-window">
+      <header class="codex-head">
+        <h2>图鉴</h2>
+        <input id="codexSearch" type="text" placeholder="搜索条目…" autocomplete="off">
+        <button type="button" id="codexClose">关闭</button>
+      </header>
+      <div class="codex-cols">
+        <nav id="codexTypes" class="codex-types"></nav>
+        <ul id="codexList" class="codex-list"></ul>
+        <article id="codexContent" class="codex-content"></article>
+      </div>
+    </div>
+  </div>
 </body>
 </html>
