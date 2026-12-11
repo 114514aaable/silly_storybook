@@ -94,3 +94,40 @@ test('未知比较方式报错', () => {
     /comparison/,
   );
 });
+
+test('每个标尺可以有自己的档位表', () => {
+  const values = loadValues({
+    values: {
+      scales: {
+        force: { unit: 'N', comparison: 'linear' },
+        loudness: { unit: 'dB', comparison: 'log' },
+      },
+      bands: {
+        force: [
+          { id: 'over', min: 5, label: '压制', verdict: 'auto-success' },
+          { id: 'even', min: 0.5, label: '接近', verdict: 'check' },
+          { id: 'under', min: 0, label: '不足', verdict: 'fail' },
+        ],
+        loudness: [
+          { id: 'deafening', min: 60, label: '震耳欲聋', verdict: 'auto-success' },
+          { id: 'loud', min: 10, label: '更响', verdict: 'check' },
+          { id: 'quiet', min: 0, label: '差不多', verdict: 'fail' },
+        ],
+      },
+    },
+  });
+
+  // 力：2.5 倍 → 接近
+  assert.equal(values.classify('force', measure({ kind: 'linear', a: 100, b: 40 }).score).label, '接近');
+  // 声：差 100 dB → 震耳欲聋
+  assert.equal(values.classify('loudness', measure({ kind: 'log', a: 200, b: 100 }).score).label, '震耳欲聋');
+});
+
+test('指数比较：震级差 2 级', () => {
+  assert.equal(measure({ kind: 'exp', a: 7, b: 5 }).score, 2);
+});
+
+test('未知标尺退回默认档位表', () => {
+  const values = loadValues({});
+  assert.equal(values.classify('whatever', 2.5).label, '大于');
+});
