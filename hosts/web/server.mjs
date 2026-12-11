@@ -17,6 +17,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 import { loadCatalog } from '../../content/loader.mjs';
+import { loadCodex } from '../../codex/loader.mjs';
 import { createStoryRuntime } from '../../runtime/bootstrap.mjs';
 import { buildShelfModel, storyMetaOf } from '../../runtime/menu.mjs';
 import { FileSaveRepository } from '../file-save-repository.mjs';
@@ -53,6 +54,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(HERE, 'public');
 const SAVE_DIR = path.join(HERE, '.saves');
 const SETTINGS_PATH = path.join(HERE, 'settings.json');
+const CODEX_PATH = path.join(HERE, '..', '..', 'worlds', 'tavern', 'codex', 'entries.json');
 const WINDOW_CONFIG = path.join(HERE, '..', 'desktop', 'window.json');
 
 const WINDOW_PRESETS = [
@@ -194,6 +196,15 @@ function requireStory(app) {
   return app.runtime;
 }
 
+async function readCodex() {
+  try {
+    const blocks = JSON.parse(await readFile(CODEX_PATH, 'utf8'));
+    return loadCodex(blocks);
+  } catch {
+    return loadCodex([]);
+  }
+}
+
 async function appPayload(app, windowConfig = WINDOW_CONFIG, extra = {}) {
   const window = await readWindowSize(windowConfig);
   const saves = await app.repository.list();
@@ -212,6 +223,7 @@ async function appPayload(app, windowConfig = WINDOW_CONFIG, extra = {}) {
     window,
     windowPresets: WINDOW_PRESETS,
     menu: buildShelfModel({ packs, savesByContent }),
+    codex: { entries: [] },
     packs: PACK_CATALOG.map((pack) => ({ ...pack, enabled: app.enabledPacks.includes(pack.id) })),
     settings: { ui: app.ui },
     saves,
@@ -228,6 +240,14 @@ async function appPayload(app, windowConfig = WINDOW_CONFIG, extra = {}) {
     payload.activity = app.runtime.activityView ?? null;
     payload.history = app.runtime.query({ kind: 'journal', limit: 80 });
   }
+
+  const codex = await readCodex();
+  payload.codex = {
+    entries: codex.blocks
+      .filter((block) => block.visibility === 'public')
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map((block) => ({ id: block.id, type: block.block, summary: block.summary, body: block.body })),
+  };
 
   return { ...payload, ...extra };
 }

@@ -198,3 +198,14 @@ test('玩法包：禁用后需要它的书打不开', async () => {
     assert.equal(ok.status, 200);
   });
 });
+
+test('图鉴：payload 只带 public 条目，hidden 不出现', async () => {
+  await withServer(async (base) => {
+    const { body } = await getJson(`${base}/api/bootstrap`);
+    const ids = body.codex.entries.map((entry) => entry.id);
+
+    assert.ok(ids.includes('institution.salt-ticket'));
+    assert.ok(ids.includes('custom.rain-night'));
+    assert.ok(!ids.includes('secret.grey-cloak'));
+  });
+});

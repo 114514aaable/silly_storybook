@@ -18,6 +18,7 @@
     packs: [],
     ui: { font: 'md', motion: true },
     history: [],
+    codex: { entries: [] },
     panel: 'flags',
     journal: null,
     saves: [],
@@ -106,6 +107,7 @@
     if (payload.page) state.page = payload.page;
     if (payload.settings?.ui) state.ui = { ...state.ui, ...payload.settings.ui };
     if (payload.history?.entries) state.history = payload.history.entries;
+    if (payload.codex) state.codex = payload.codex;
     applyUi();
     if (payload.storyMeta) state.storyMeta = payload.storyMeta;
     if (payload.view) state.view = payload.view;
@@ -821,6 +823,14 @@
     });
 
     const body = $('tabBody');
+
+    if (state.panel === 'codex') {
+      const entries = state.codex?.entries ?? [];
+      body.innerHTML = entries.length === 0
+        ? '<div class="codex-empty">图鉴还没有条目。</div>'
+        : entries.map((entry) => '<div class="codex-entry"><div class="codex-title">' + esc(entry.summary) + '</div><div class="codex-body">' + esc(entry.body) + '</div></div>').join('');
+      return;
+    }
 
     if (state.panel === 'flags') {
       body.innerHTML = view.flags.length === 0

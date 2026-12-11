@@ -1,0 +1,37 @@
+[
+  {
+    "block": "core.institution",
+    "id": "institution.salt-ticket",
+    "summary": "盐票是这一带通行的货币，由盐商行会背书。",
+    "visibility": "public",
+    "tags": ["economy", "institution"],
+    "body": "盐票是盖了行会印的硬纸片，按“担”折算。外乡人常把它当废纸，本地人认印不认人。",
+    "data": { "backedBy": "salt", "unit": "担" }
+  },
+  {
+    "block": "core.custom",
+    "id": "custom.rain-night",
+    "summary": "雨夜进酒馆的人要先在门口跺三下脚，把泥留在外面。",
+    "visibility": "public",
+    "tags": ["custom"],
+    "body": "这条规矩不写在墙上，但老板会用眼神提醒忘掉的人。跺三下，是给屋里人一个抬头的时间。",
+    "data": { "steps": 3 }
+  },
+  {
+    "block": "core.place",
+    "id": "place.bar",
+    "summary": "吧台是这间酒馆里唯一“说话算数”的地方。",
+    "visibility": "public",
+    "tags": ["place"],
+    "body": "在吧台边说的话，老板会当真的；在角落说的话，他当没听见。赊账、打听、托付，都只认吧台。",
+    "data": { "zone": "tavern.bar" }
+  },
+  {
+    "block": "core.secret",
+    "id": "secret.grey-cloak",
+    "summary": "灰袍客人其实是守塔人。",
+    "visibility": "hidden",
+    "tags": ["secret"],
+    "body": "他袖口的盐渍不是海盐，是灯塔灯油烧过之后结的垢。"
+  }
+]
