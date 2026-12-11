@@ -22,6 +22,7 @@
     codexOpen: false,
     codexType: 'all',
     codexSelected: null,
+    thinking: false,
     panel: 'flags',
     journal: null,
     saves: [],
@@ -1065,14 +1066,40 @@
 
     $('activityExit').addEventListener('click', () => sendCommand({ kind: 'activity.exit' }));
 
+    let thinkTimer = null;
+
+    const setThinking = (on) => {
+      state.thinking = on;
+      const box = $('thinking');
+      if (box) {
+        box.hidden = !on;
+        if (on) {
+          const startedAt = Date.now();
+          box.querySelector('b').textContent = '0s';
+          clearInterval(thinkTimer);
+          thinkTimer = setInterval(() => {
+            box.querySelector('b').textContent = Math.floor((Date.now() - startedAt) / 1000) + 's';
+          }, 500);
+        } else {
+          clearInterval(thinkTimer);
+          thinkTimer = null;
+        }
+      }
+      $('intentSend').disabled = on;
+      $('intentInput').disabled = on;
+    };
+
     const sendIntent = () => {
+      if (state.thinking) return;
       const input = $('intentInput');
       const text = input?.value.trim();
       if (!text) return;
       input.value = '';
+      setThinking(true);
       api('/api/say', { text })
         .then(applyPayload)
-        .catch((error) => toast(`观察者：${error.message}`));
+        .catch((error) => toast(`观察者：${error.message}`))
+        .finally(() => setThinking(false));
     };
     $('intentSend').addEventListener('click', sendIntent);
     $('intentInput').addEventListener('keydown', (event) => {
