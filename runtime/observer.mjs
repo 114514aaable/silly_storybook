@@ -6,23 +6,16 @@
  */
 
 import { chatJson } from './llm.mjs';
+import { DEFAULT_BANDS, classifyRatio } from '../codex/values.mjs';
 
 export const VERDICTS = ['auto-success', 'check', 'fail'];
 
-export function bandOf(ratio) {
-  if (ratio >= 10) return '远大于';
-  if (ratio >= 2) return '大于';
-  if (ratio >= 1.1) return '略胜';
-  if (ratio >= 0.9) return '相持';
-  if (ratio >= 0.5) return '略差';
-  if (ratio >= 0.1) return '小于';
-  return '远小于';
+export function bandOf(ratio, bands = DEFAULT_BANDS) {
+  return classifyRatio(ratio, bands).label;
 }
 
-export function expectedVerdict(ratio) {
-  if (ratio >= 10) return 'auto-success';
-  if (ratio >= 0.5) return 'check';
-  return 'fail';
+export function expectedVerdict(ratio, bands = DEFAULT_BANDS) {
+  return classifyRatio(ratio, bands).verdict;
 }
 
 const SYSTEM = [

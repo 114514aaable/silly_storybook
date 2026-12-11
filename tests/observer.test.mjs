@@ -4,7 +4,7 @@ import test from 'node:test';
 import { bandOf, buildMessages, expectedVerdict } from '../runtime/observer.mjs';
 
 test('档位：明显压制与明显不足', () => {
-  assert.equal(bandOf(5000), '远大于');
+  assert.equal(bandOf(5000), '超出理解');
   assert.equal(bandOf(10), '远大于');
   assert.equal(bandOf(2.5), '大于');
   assert.equal(bandOf(1), '相持');
