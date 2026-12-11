@@ -1084,3 +1084,19 @@ body.reduce-motion * { transition: none !important; animation: none !important; 
 .codex-content h3 { margin: 0 0 10px; font-family: var(--serif); font-size: 20px; color: var(--ink); }
 .codex-content p { margin: 0 0 12px; font-size: 13px; line-height: 1.8; color: var(--ink-dim); }
 .codex-meta { font-size: 11px; color: var(--ink-faint); letter-spacing: 0.08em; }
+.codex-content h4 { margin: 16px 0 6px; font-size: 13px; color: var(--ink); letter-spacing: 0.08em; }
+.codex-table { width: 100%; border-collapse: collapse; margin: 4px 0 12px; font-size: 12px; color: var(--ink-dim); }
+.codex-table th, .codex-table td { text-align: left; padding: 5px 8px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.codex-table th { color: var(--ink-faint); font-weight: 400; }
+.codex-refs { margin-top: 16px; font-size: 12px; color: var(--ink-faint); }
+.codex-link {
+  background: none;
+  border: 0;
+  padding: 0 2px;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.codex-link.is-missing { color: var(--ink-faint); text-decoration: none; cursor: default; }

@@ -885,9 +885,50 @@
     });
 
     const current = list.find((entry) => entry.id === selected) ?? list[0] ?? null;
-    $('codexContent').innerHTML = current
-      ? `<h3>${esc(current.summary)}</h3><p class="codex-meta">${esc(CODEX_TYPE_LABELS[codexType(current)] ?? codexType(current))}</p><p>${esc(current.body || '（暂无正文）')}</p>`
-      : '<p>从左侧选一个分类，或者换个关键词。</p>';
+
+    if (!current) {
+      $('codexContent').innerHTML = '<p>从左侧选一个分类，或者换个关键词。</p>';
+      return;
+    }
+
+    const tables = Object.entries(current.tables ?? {}).map(([name, table]) => {
+      const rows = Array.isArray(table)
+        ? table
+        : Array.isArray(table.rows)
+          ? table.rows
+          : Object.entries(table);
+      const header = Array.isArray(table?.columns) ? `<tr>${table.columns.map((cell) => `<th>${esc(cell)}</th>`).join('')}</tr>` : '';
+      const body = rows.map((row) => `<tr>${(Array.isArray(row) ? row : [row]).map((cell) => `<td>${esc(String(cell))}</td>`).join('')}</tr>`).join('');
+      return `<h4>${esc(name)}</h4><table class="codex-table">${header}${body}</table>`;
+    }).join('');
+
+    const sections = (current.sections ?? [])
+      .map((section) => `<h4>${esc(section.heading ?? '')}</h4><p>${esc(section.body ?? '')}</p>`)
+      .join('');
+
+    const refs = (current.refs ?? []).map((id) => {
+      const exists = entries.some((entry) => entry.id === id);
+      return exists
+        ? `<button type="button" class="codex-link" data-ref="${esc(id)}">${esc(id)}</button>`
+        : `<span class="codex-link is-missing">${esc(id)}</span>`;
+    }).join(' ');
+
+    $('codexContent').innerHTML = `
+      <h3>${esc(current.summary)}</h3>
+      <p class="codex-meta">${esc(CODEX_TYPE_LABELS[codexType(current)] ?? codexType(current))}</p>
+      ${current.brief ? `<p>${esc(current.brief)}</p>` : ''}
+      ${current.detail ? `<p>${esc(current.detail)}</p>` : ''}
+      ${tables}
+      ${sections}
+      ${refs ? `<p class="codex-refs">相关：${refs}</p>` : ''}`;
+
+    $('codexContent').querySelectorAll('[data-ref]').forEach((button) => {
+      button.addEventListener('click', () => {
+        state.codexSelected = button.dataset.ref;
+        state.codexType = 'all';
+        renderCodexOverlay();
+      });
+    });
   }
 
   function renderPanels() {

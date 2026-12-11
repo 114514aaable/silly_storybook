@@ -37,7 +37,10 @@ export function normalizeBlock(raw, where = 'block') {
     version: Number(raw.version ?? 1),
     tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
     data: raw.data ?? {},
-    body: typeof raw.body === 'string' ? raw.body : '',
+    brief: typeof raw.brief === 'string' ? raw.brief : (typeof raw.body === 'string' ? raw.body : ''),
+    detail: typeof raw.detail === 'string' ? raw.detail : '',
+    sections: Array.isArray(raw.sections) ? raw.sections : [],
+    tables: raw.tables && typeof raw.tables === 'object' ? raw.tables : {},
     refs: Array.isArray(raw.refs) ? raw.refs.map(String) : [],
     schema: raw.schema,
   };

@@ -246,7 +246,17 @@ async function appPayload(app, windowConfig = WINDOW_CONFIG, extra = {}) {
     entries: codex.blocks
       .filter((block) => block.visibility === 'public')
       .sort((a, b) => a.id.localeCompare(b.id))
-      .map((block) => ({ id: block.id, type: block.block, summary: block.summary, body: block.body })),
+      .map((block) => ({
+        id: block.id,
+        type: block.block,
+        summary: block.summary,
+        brief: block.brief,
+        detail: block.detail,
+        sections: block.sections,
+        tables: block.tables,
+        refs: block.refs,
+        tags: block.tags,
+      })),
   };
 
   return { ...payload, ...extra };

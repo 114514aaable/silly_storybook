@@ -84,6 +84,6 @@ test('按需读取：玩家看不到 hidden 条目的 body', () => {
   const codex = loadCodex(BLOCKS);
 
   assert.equal(renderEntry(codex, 'mechanic.force', { view: 'player' }), null);
-  assert.ok(renderEntry(codex, 'mechanic.force', { view: 'observer' }).body !== undefined);
+  assert.ok(renderEntry(codex, 'mechanic.force', { view: 'observer' }).brief !== undefined);
   assert.equal(visibleTo(codex.get('secret.grey-cloak'), 'npc', 'npc.innkeeper'), true);
 });

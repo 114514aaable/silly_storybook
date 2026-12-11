@@ -37,7 +37,10 @@ export function renderEntry(codex, id, { view = 'observer', actor = null } = {})
     id: block.id,
     block: block.block,
     summary: block.summary,
-    body: block.body,
+    brief: block.brief,
+    detail: block.detail,
+    sections: block.sections,
+    tables: block.tables,
     data: block.data,
     refs: block.refs,
   };
