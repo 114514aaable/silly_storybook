@@ -19,6 +19,16 @@ export function retentionScore(entry, { turn, halfLife }) {
   return importance * Math.pow(0.5, age / Math.max(1, halfLife));
 }
 
+/** 锚点：身份、承诺、关系转折——永远不淘汰。 */
+export function isAnchor(entry) {
+  return entry.anchor === true || (entry.importance ?? 0) >= 9;
+}
+
+/** 被提到 = 记忆强化：刷新时间，减缓衰减。 */
+export function touch(entry, turn) {
+  return { ...entry, turn, lastAccess: turn };
+}
+
 export function profileFor(tier = 'weak') {
   return TIER_PROFILES[tier] ?? TIER_PROFILES.weak;
 }
@@ -27,10 +37,13 @@ export function profileFor(tier = 'weak') {
  * @param {object[]} entries { id, text, turn, importance? }
  * @returns {{ kept: object[], forgotten: object[], dropped: number }}
  */
-export function applyForgetting(entries, { turn = 0, tier = 'weak', profile = null } = {}) {
+export function applyForgetting(entries, { turn = 0, tier = 'weak', profile = null, summarize = null } = {}) {
   const active = profile ?? profileFor(tier);
 
-  const scored = entries.map((entry) => ({
+  const anchors = entries.filter(isAnchor);
+  const candidates = entries.filter((entry) => !isAnchor(entry));
+
+  const scored = candidates.map((entry) => ({
     entry,
     score: retentionScore(entry, { turn, halfLife: active.halfLife }),
   }));
@@ -39,14 +52,17 @@ export function applyForgetting(entries, { turn = 0, tier = 'weak', profile = nu
     .filter((item) => item.score >= active.minScore)
     .sort((a, b) => b.score - a.score || (b.entry.turn ?? 0) - (a.entry.turn ?? 0));
 
-  const kept = ranked.slice(0, active.capacity).map((item) => item.entry);
+  const kept = [...anchors, ...ranked.slice(0, active.capacity).map((item) => item.entry)];
   const keptSet = new Set(kept);
+
+  const forgotten = scored
+    .filter((item) => !keptSet.has(item.entry))
+    .map((item) => ({ ...item.entry, score: Number(item.score.toFixed(3)) }));
 
   return {
     kept,
-    forgotten: scored
-      .filter((item) => !keptSet.has(item.entry))
-      .map((item) => ({ ...item.entry, score: Number(item.score.toFixed(3)) })),
+    forgotten,
+    summary: summarize && forgotten.length > 0 ? summarize(forgotten) : null,
     dropped: entries.length - kept.length,
   };
 }

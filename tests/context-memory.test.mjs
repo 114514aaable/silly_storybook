@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { buildLane, prefixHit, resolveLane } from '../context/lanes.mjs';
-import { applyForgetting, profileFor, retentionScore } from '../memory/forgetting.mjs';
+import { applyForgetting, isAnchor, profileFor, retentionScore, touch } from '../memory/forgetting.mjs';
 
 test('车道：弱 AI 共用 shared，中/强 AI 各自独立', () => {
   assert.equal(resolveLane({ tier: 'weak', id: 'npc.a' }), 'lane.shared');
@@ -72,4 +72,39 @@ test('遗忘：容量上限生效且结果确定', () => {
 
   assert.equal(first.kept.length, profileFor('weak').capacity);
   assert.deepEqual(first.kept.map((entry) => entry.id), second.kept.map((entry) => entry.id));
+});
+
+test('遗忘：锚点永不淘汰', () => {
+  const entries = [
+    { id: 'promise', turn: 1, importance: 2, anchor: true, text: '答应带她走' },
+    { id: 'small', turn: 1, importance: 0.1, text: '喝了杯水' },
+  ];
+
+  const { kept } = applyForgetting(entries, { turn: 50, tier: 'weak' });
+  assert.ok(kept.some((entry) => entry.id === 'promise'));
+  assert.equal(isAnchor(entries[0]), true);
+});
+
+test('遗忘：被忘掉的记忆可以交给摘要回调', () => {
+  const entries = [
+    { id: 'a', turn: 1, importance: 0.1, text: '雨很大' },
+    { id: 'b', turn: 1, importance: 0.1, text: '他打了个喷嚏' },
+    { id: 'keep', turn: 10, importance: 9, text: '她说出名字' },
+  ];
+
+  const result = applyForgetting(entries, {
+    turn: 10,
+    tier: 'weak',
+    summarize: (forgotten) => forgotten.map((entry) => entry.text).join('；'),
+  });
+
+  assert.match(result.summary, /雨很大/);
+  assert.ok(!result.summary.includes('她说出名字'));
+});
+
+test('遗忘：touch 刷新时间后更不容易被忘', () => {
+  const old = { id: 'x', turn: 0, importance: 5 };
+  const refreshed = touch(old, 20);
+
+  assert.ok(retentionScore(refreshed, { turn: 20, halfLife: 8 }) > retentionScore(old, { turn: 20, halfLife: 8 }));
 });
