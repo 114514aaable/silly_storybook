@@ -19,7 +19,7 @@ function parseContent(text) {
   return JSON.parse(body);
 }
 
-export async function chatJson({ base, model, apiKey, messages, temperature = 0.2, maxTokens = 400 }) {
+export async function chatText({ base, model, apiKey, messages, temperature = 0.2, maxTokens = 400 }) {
   if (!apiKey) throw new Error('缺少 API key（OBSERVER_LLM_KEY）');
 
   const response = await fetch(`${base.replace(/\/$/, '')}/chat/completions`, {
@@ -33,7 +33,7 @@ export async function chatJson({ base, model, apiKey, messages, temperature = 0.
       messages,
       temperature,
       max_tokens: maxTokens,
-      response_format: { type: 'json_object' },
+
     }),
   });
 
@@ -42,5 +42,9 @@ export async function chatJson({ base, model, apiKey, messages, temperature = 0.
   }
 
   const data = await response.json();
-  return parseContent(data.choices?.[0]?.message?.content);
+  return String(data.choices?.[0]?.message?.content ?? '');
+}
+
+export async function chatJson(options) {
+  return parseContent(await chatText(options));
 }
