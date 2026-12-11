@@ -14,6 +14,30 @@ export const DEFAULT_BANDS = Object.freeze([
   { id: 'far-below', min: 0, label: '远小于', verdict: 'fail' },
 ]);
 
+export const COMPARISON_KINDS = Object.freeze(['linear', 'log', 'ordinal']);
+
+/**
+ * 世界的"怎么比"：把两个值换算成同一把分数尺。
+ *   linear   分数 = a / b        （牛顿、米）
+ *   log      分数 = a - b        （分贝、pH、震级；差值本身就是量级差）
+ *   ordinal  分数 = 档位下标差    （练气/筑基/金丹）
+ */
+export function measure({ kind = 'linear', a = 0, b = 0, order = [] } = {}) {
+  if (kind === 'linear') {
+    return { kind, score: b === 0 ? Infinity : a / b };
+  }
+  if (kind === 'log') {
+    return { kind, score: a - b };
+  }
+  if (kind === 'ordinal') {
+    const from = order.indexOf(a);
+    const to = order.indexOf(b);
+    if (from < 0 || to < 0) throw new Error(`ordinal 比较需要 order 包含双方：${a} / ${b}`);
+    return { kind, score: from - to };
+  }
+  throw new Error(`未知比较方式：${kind}`);
+}
+
 export function loadValues(world = {}) {
   const raw = world.values ?? {};
   const bands = Array.isArray(raw.bands) && raw.bands.length > 0
@@ -33,8 +57,18 @@ export function loadValues(world = {}) {
         .sort((a, b) => b.min - a.min)
     : DEFAULT_BANDS.map((band) => ({ ...band }));
 
+  const scales = {};
+  for (const [id, scale] of Object.entries(raw.scales ?? {})) {
+    const kind = scale.comparison ?? 'linear';
+    if (!COMPARISON_KINDS.includes(kind)) {
+      throw new Error(`values.scales.${id}.comparison: 期望 ${COMPARISON_KINDS.join(" / ")}`);
+    }
+    scales[id] = { ...scale, comparison: kind };
+  }
+
   return {
     bands,
+    scales,
     resolution: raw.resolution ?? {},
   };
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { DEFAULT_BANDS, classifyRatio, loadValues } from '../codex/values.mjs';
+import { DEFAULT_BANDS, classifyRatio, loadValues, measure } from '../codex/values.mjs';
 
 test('默认档位：从超出理解到远小于', () => {
   assert.equal(classifyRatio(5000).label, '超出理解');
@@ -57,4 +57,40 @@ test('世界不写 bands 时退回默认值，但不修改默认常量', () => {
   assert.equal(bands.length, DEFAULT_BANDS.length);
   bands[0].label = '被改了';
   assert.equal(DEFAULT_BANDS[0].label, '超出理解');
+});
+
+test('比较方式：线性用比值，对数用差值，档位用下标差', () => {
+  assert.equal(measure({ kind: 'linear', a: 200, b: 100 }).score, 2);
+  assert.equal(measure({ kind: 'log', a: 200, b: 100 }).score, 100);
+  assert.equal(measure({ kind: 'ordinal', a: '金丹', b: '练气', order: ['练气', '筑基', '金丹'] }).score, 2);
+});
+
+test('比较方式：分贝差 100 和力的比值 1.5 是两码事', () => {
+  const loudness = measure({ kind: 'log', a: 200, b: 100 }).score;
+  const force = measure({ kind: 'linear', a: 150, b: 100 }).score;
+
+  assert.equal(loudness, 100);
+  assert.equal(force, 1.5);
+});
+
+test('世界可指定每个标尺的比较方式', () => {
+  const { scales } = loadValues({
+    values: {
+      scales: {
+        force: { unit: 'N', comparison: 'linear' },
+        loudness: { unit: 'dB', comparison: 'log' },
+      },
+    },
+  });
+
+  assert.equal(scales.force.comparison, 'linear');
+  assert.equal(scales.loudness.comparison, 'log');
+});
+
+test('未知比较方式报错', () => {
+  assert.throws(() => measure({ kind: 'quantum', a: 1, b: 2 }), /未知比较方式/);
+  assert.throws(
+    () => loadValues({ values: { scales: { x: { comparison: 'magic' } } } }),
+    /comparison/,
+  );
 });
