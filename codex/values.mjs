@@ -29,7 +29,13 @@ function normalizeBandList(list, where) {
       if (!['auto-success', 'check', 'fail'].includes(band.verdict)) {
         throw new Error(`${where}[${index}].verdict: 期望 auto-success / check / fail`);
       }
-      return { id: band.id ?? `band-${index}`, min: band.min, label: band.label, verdict: band.verdict };
+      return {
+        id: band.id ?? `band-${index}`,
+        min: band.min,
+        label: band.label,
+        verdict: band.verdict,
+        outcomes: Array.isArray(band.outcomes) ? band.outcomes.map(String) : null,
+      };
     })
     .sort((a, b) => b.min - a.min);
 }
@@ -104,4 +110,20 @@ export function loadValues(world = {}) {
       return classifyScore(score, bandsFor(scaleId));
     },
   };
+}
+
+export const DEFAULT_OUTCOMES_BY_VERDICT = Object.freeze({
+  'auto-success': ['auto-success', 'success', 'miracle'],
+  check: ['success', 'costly-success', 'failure'],
+  fail: ['failure', 'disaster'],
+});
+
+/**
+ * 档位允许的结局集合。
+ * 世界可以在 band.outcomes 里覆盖；否则按 verdict 给默认范围。
+ * 观察者只能在这个范围里挑，不能自己发明结局类型。
+ */
+export function allowedOutcomes(band) {
+  if (band && Array.isArray(band.outcomes) && band.outcomes.length > 0) return band.outcomes;
+  return DEFAULT_OUTCOMES_BY_VERDICT[band?.verdict] ?? ['failure'];
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { DEFAULT_BANDS, classifyRatio, loadValues, measure } from '../codex/values.mjs';
+import { DEFAULT_BANDS, allowedOutcomes, classifyRatio, loadValues, measure } from '../codex/values.mjs';
 
 test('默认档位：从超出理解到远小于', () => {
   assert.equal(classifyRatio(5000).label, '超出理解');
@@ -130,4 +130,22 @@ test('指数比较：震级差 2 级', () => {
 test('未知标尺退回默认档位表', () => {
   const values = loadValues({});
   assert.equal(values.classify('whatever', 2.5).label, '大于');
+});
+
+test('结局范围：按 verdict 给默认集合', () => {
+  assert.deepEqual(allowedOutcomes({ verdict: 'auto-success' }), ['auto-success', 'success', 'miracle']);
+  assert.ok(allowedOutcomes({ verdict: 'check' }).includes('costly-success'));
+  assert.ok(allowedOutcomes({ verdict: 'fail' }).includes('disaster'));
+});
+
+test('结局范围：世界可以自定义，且覆写优先级最高', () => {
+  const { bands } = loadValues({
+    values: {
+      bands: [
+        { id: 'beyond', min: 100, label: '超出理解', verdict: 'auto-success', outcomes: ['miracle', 'world-changing'] },
+      ],
+    },
+  });
+
+  assert.deepEqual(allowedOutcomes(bands[0]), ['miracle', 'world-changing']);
 });
