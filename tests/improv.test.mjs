@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createStoryRuntime } from '../runtime/bootstrap.mjs';
+import { matchChoice } from '../runtime/improv.mjs';
 import { WIRED } from './helpers.mjs';
 
 function runtime() {
@@ -41,4 +42,11 @@ test('观察者提案：没有 effects 时也给可见反馈', () => {
 test('观察者提案：非法结局直接拒绝', () => {
   const rt = runtime();
   assert.throws(() => rt.submitImprov({ outcome: 'godmode', narration: 'x' }), /未知结局/);
+});
+
+test('matchChoice：refs 里命中可用动作就返回它', () => {
+  const choices = [{ id: 'arrival.enter', label: '推门进去' }, { id: 'arrival.wait', label: '等' }];
+  assert.equal(matchChoice(['arrival.enter'], choices).id, 'arrival.enter');
+  assert.equal(matchChoice(['nope'], choices), null);
+  assert.equal(matchChoice([], choices), null);
 });

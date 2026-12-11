@@ -94,3 +94,12 @@ export async function proposeImprov({
   const checked = validateObserverOutput(raw, { allowed, allowedOps });
   return { ...checked, raw };
 }
+/** 观察者给的 refs 里，如果命中当前可用动作，就走确定性命令。 */
+export function matchChoice(refs = [], choices = []) {
+  if (!Array.isArray(refs)) return null;
+  for (const ref of refs) {
+    const choice = choices.find((item) => item.id === ref);
+    if (choice) return choice;
+  }
+  return null;
+}

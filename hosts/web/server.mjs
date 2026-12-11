@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { loadCatalog } from '../../content/loader.mjs';
 import { loadCodex } from '../../codex/loader.mjs';
 import { EFFECT_OPS } from '../../contracts/effect.mjs';
-import { proposeImprov } from '../../runtime/improv.mjs';
+import { matchChoice, proposeImprov } from '../../runtime/improv.mjs';
 import { sanitizeEffects, validateObserverOutput } from '../../runtime/observer.mjs';
 import { createStoryRuntime } from '../../runtime/bootstrap.mjs';
 import { buildShelfModel, storyMetaOf } from '../../runtime/menu.mjs';
@@ -465,8 +465,16 @@ export function createServer(options = {}) {
           return;
         }
 
+        // refs 命中可用动作 → 走确定性命令，和点选项完全一致
+        const matched = matchChoice(proposal.value.refs, runtime.choices);
+        if (matched) {
+          const outcome = runtime.execute({ kind: 'choose', choiceId: matched.id });
+          sendJson(response, 200, await appPayload(app, args.windowConfig, { outcome, routed: 'action' }));
+          return;
+        }
+
         const outcome = runtime.submitImprov(proposal.value);
-        sendJson(response, 200, await appPayload(app, args.windowConfig, { outcome }));
+        sendJson(response, 200, await appPayload(app, args.windowConfig, { outcome, routed: 'improv' }));
         return;
       }
 
