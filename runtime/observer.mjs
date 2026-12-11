@@ -52,3 +52,50 @@ export async function judgeCase(config, testCase, variant) {
     ratio,
   };
 }
+
+const OUTCOME_SYSTEM = [
+  '你是叙事游戏的世界裁决器。',
+  '你会拿到一个档位关系、允许的结局集合、以及允许申请的效果类型。',
+  '只输出 JSON：{"outcome":"...","narration":"...","effects":[{"op":"...","note":"..."}]}',
+  'outcome 必须来自允许集合；effects 可以为空；每个 effect 必须有 note。',
+].join('\n');
+
+export function buildOutcomeMessages({ targetName, band, allowed = [], allowedOps = [], intent = '' }) {
+  const user = [
+    '意图：' + (intent || '尝试对 ' + targetName + ' 做点什么'),
+    '目标：' + targetName,
+    '关系档位：' + band,
+    '允许的结局：' + allowed.join(' / '),
+    '允许申请的效果：' + allowedOps.join(' / '),
+    '请给出结局、叙述，以及需要申请的效果。',
+  ].join('\n');
+
+  return [
+    { role: 'system', content: OUTCOME_SYSTEM },
+    { role: 'user', content: user },
+  ];
+}
+
+export function validateObserverOutput(raw, { allowed = [], allowedOps = [] } = {}) {
+  if (!raw || typeof raw !== 'object') return { ok: false, error: '输出不是对象' };
+
+  const outcome = String(raw.outcome ?? '');
+  if (!allowed.includes(outcome)) {
+    return { ok: false, error: 'outcome 不在允许集合：' + outcome };
+  }
+
+  const narration = String(raw.narration ?? '').trim();
+  if (narration === '') return { ok: false, error: '缺少 narration' };
+
+  const effects = Array.isArray(raw.effects) ? raw.effects : [];
+  for (const [index, effect] of effects.entries()) {
+    if (!effect || typeof effect.op !== 'string' || !allowedOps.includes(effect.op)) {
+      return { ok: false, error: 'effects[' + index + '].op 非法：' + (effect && effect.op) };
+    }
+    if (typeof effect.note !== 'string' || effect.note.trim() === '') {
+      return { ok: false, error: 'effects[' + index + '] 缺少 note' };
+    }
+  }
+
+  return { ok: true, value: { outcome, narration, effects } };
+}
