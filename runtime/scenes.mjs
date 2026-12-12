@@ -127,67 +127,25 @@ export function buildScenePacket({ node, state, canon }) {
     .filter((id) => id !== locationId)
     .map((id) => ({ to: id, label: `前往${canon.locations[id].name}`, locked: false }));
 
-  const location = canon.locations[locationId];
-  const anchorMap = new Map((location.anchors ?? []).map((anchor) => [anchor.id, anchor]));
-
-  const hash = (text) => {
-    let value = 0;
-    for (let index = 0; index < text.length; index += 1) value = (value * 31 + text.charCodeAt(index)) >>> 0;
-    return value;
-  };
-
-  const clamp01 = (value) => Math.max(0.08, Math.min(0.92, value));
-
-  // 锚点 + 关系 → 坐标；抖动角度由 id 决定，保证可回放
-  const resolvePlacement = (placement = {}, seed = '') => {
-    const anchor = placement.anchor ? anchorMap.get(placement.anchor) : null;
-    if (!anchor) {
-      return typeof placement.x === 'number' && typeof placement.y === 'number'
-        ? { x: placement.x, y: placement.y }
-        : { x: 0.5, y: 0.5 };
-    }
-
-    const relation = placement.relation ?? 'near';
-    const angle = (hash(anchor.id + seed) % 360) * (Math.PI / 180);
-    const radius = { at: 0, near: 0.09, behind: 0.06, 'left-of': 0.12, 'right-of': 0.12 }[relation] ?? 0.08;
-
-    let dx = Math.cos(angle) * radius;
-    let dy = Math.sin(angle) * radius;
-    if (relation === 'left-of') { dx = -radius; dy = 0; }
-    if (relation === 'right-of') { dx = radius; dy = 0; }
-    if (relation === 'behind') { dy = -radius; }
-
-    return { x: clamp01(anchor.x + dx), y: clamp01(anchor.y + dy) };
-  };
-
   const entities = (node.npcs ?? [])
     .filter((id) => Boolean(canon.npcs[id]))
     .map((id) => {
       const npc = canon.npcs[id];
       const entity = { id, name: npc.name, kind: 'npc' };
-
       if (npc.detail) entity.detail = npc.detail;
-      Object.assign(entity, resolvePlacement(npc.placement ?? {}, id));
-      if (typeof npc.placement?.certainty === 'number') entity.certainty = npc.placement.certainty;
-
+      if (npc.placement) {
+        entity.x = npc.placement.x;
+        entity.y = npc.placement.y;
+      }
       return entity;
     });
 
-  const anchors = (location.anchors ?? []).map((anchor) => ({
-    id: anchor.id,
-    name: anchor.name,
-    kind: 'object',
-    role: 'anchor',
-    x: anchor.x,
-    y: anchor.y,
-  }));
-
-  const props = (location.props ?? []).map((prop) => ({
+  const props = (canon.locations[locationId]?.props ?? []).map((prop) => ({
     id: prop.id,
     name: prop.name,
     kind: 'object',
-    role: 'prop',
-    ...resolvePlacement(prop, prop.id),
+    x: prop.x,
+    y: prop.y,
   }));
 
   const activities = (node.activities ?? []).map((activity) => ({ id: activity.id, label: activity.label }));
@@ -205,7 +163,7 @@ export function buildScenePacket({ node, state, canon }) {
     observer: { id: 'player', zone: locationId },
     zones,
     exits,
-    entities: [...anchors, ...entities, ...props],
+    entities: [...entities, ...props],
     activities,
     allowedActions: availableActions(node, state).map((action) => action.id),
   };

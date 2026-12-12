@@ -25,4 +25,3 @@ dist/
 node_modules/
 hosts/web/settings.json
 .map-preview.html
-.scene-preview.html

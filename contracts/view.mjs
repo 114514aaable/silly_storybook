@@ -96,8 +96,8 @@ export const dialogueViewShape = obj({
 
 export const inspectResultShape = obj({
   entity: obj(
-    { id: str(nonEmpty), name: str(nonEmpty), kind: oneOf('npc', 'object', 'player'), detail: str(), x: num(), y: num(), role: oneOf('anchor', 'prop'), certainty: num() },
-    { optional: ['detail', 'x', 'y', 'role', 'certainty'] },
+    { id: str(nonEmpty), name: str(nonEmpty), kind: oneOf('npc', 'object', 'player'), detail: str(), x: num(), y: num() },
+    { optional: ['detail', 'x', 'y'] },
   ),
   facts: arr(obj({ key: str(nonEmpty), value: union(str(), num(), bool()) })),
   activities: arr(str(nonEmpty)),
