@@ -133,8 +133,20 @@ export function buildScenePacket({ node, state, canon }) {
       const npc = canon.npcs[id];
       const entity = { id, name: npc.name, kind: 'npc' };
       if (npc.detail) entity.detail = npc.detail;
+      if (npc.placement) {
+        entity.x = npc.placement.x;
+        entity.y = npc.placement.y;
+      }
       return entity;
     });
+
+  const props = (canon.locations[locationId]?.props ?? []).map((prop) => ({
+    id: prop.id,
+    name: prop.name,
+    kind: 'object',
+    x: prop.x,
+    y: prop.y,
+  }));
 
   const activities = (node.activities ?? []).map((activity) => ({ id: activity.id, label: activity.label }));
 
@@ -151,7 +163,7 @@ export function buildScenePacket({ node, state, canon }) {
     observer: { id: 'player', zone: locationId },
     zones,
     exits,
-    entities,
+    entities: [...entities, ...props],
     activities,
     allowedActions: availableActions(node, state).map((action) => action.id),
   };

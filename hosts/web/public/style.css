@@ -1179,3 +1179,37 @@ body.reduce-motion * { transition: none !important; animation: none !important; 
   cursor: pointer;
 }
 .observe-row button:hover { color: var(--ink); border-color: var(--accent); }
+/* ---------------------------------------------------------------- 场景内摆放 */
+
+.npc-row {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+.npc-row .npc {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+.npc-prop {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.55);
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  padding: 2px 8px;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+/* 定位后的角色卡：固定宽度，避免绝对定位拉满 */
+.npc-row .npc {
+  width: 120px;
+  aspect-ratio: auto;
+  padding: 6px;
+  gap: 4px;
+}
+.npc-row .npc-avatar { height: 46px; font-size: 16px; }
+.npc-row .npc-name { font-size: 12px; }
+.npc-row .npc-detail { font-size: 10px; line-height: 1.4; }
+.npc-row .npc-slot { font-size: 9px; padding: 0 5px; }

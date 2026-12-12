@@ -644,8 +644,14 @@
 
         return `<span class="npc-slot">${esc(slot.label)} ${esc(text)}</span>`;
       }).join('');
+      const style = typeof entity.x === 'number' ? ` style="left:${entity.x * 100}%;top:${entity.y * 100}%"` : '';
+
+      if (entity.kind === 'object') {
+        return `<span class="npc-prop"${style}>${esc(entity.name)}</span>`;
+      }
+
       return `
-        <div class="npc">
+        <div class="npc"${style}>
           <span class="npc-avatar" style="background:${esc(look.color)}">${esc(look.initial)}</span>
           <span>
             <span class="npc-name">${esc(entity.name)}</span><br>

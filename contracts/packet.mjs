@@ -20,8 +20,8 @@ export const exitViewShape = obj(
 );
 
 export const entityViewShape = obj(
-  { id: str(nonEmpty), name: str(nonEmpty), kind: oneOf('npc', 'object', 'player'), detail: str() },
-  { optional: ['detail'] },
+  { id: str(nonEmpty), name: str(nonEmpty), kind: oneOf('npc', 'object', 'player'), detail: str(), x: num(), y: num() },
+  { optional: ['detail', 'x', 'y'] },
 );
 
 export const activityViewShape = obj({ id: str(nonEmpty), label: str(nonEmpty) });
