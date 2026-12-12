@@ -646,8 +646,15 @@
       }).join('');
       const style = typeof entity.x === 'number' ? ` style="left:${entity.x * 100}%;top:${entity.y * 100}%"` : '';
 
+      if (entity.role === 'anchor') {
+        return `<span class="npc-anchor"${style}>${esc(entity.name)}</span>`;
+      }
+
       if (entity.kind === 'object') {
-        return `<span class="npc-prop"${style}>${esc(entity.name)}</span>`;
+        const faint = typeof entity.certainty === 'number'
+          ? ` style="left:${entity.x * 100}%;top:${entity.y * 100}%;opacity:${(0.45 + 0.55 * entity.certainty).toFixed(2)}"`
+          : '';
+        return `<span class="npc-prop"${faint || style}>${esc(entity.name)}</span>`;
       }
 
       return `
@@ -1170,6 +1177,31 @@
       input.value = '';
       sendText(text);
     };
+
+    const grip = $('dialogueGrip');
+    if (grip) {
+      let drag = null;
+      grip.addEventListener('pointerdown', (event) => {
+        const panel = $('dialogue');
+        const parent = panel.offsetParent;
+        if (!parent) return;
+        const panelRect = panel.getBoundingClientRect();
+        const parentRect = parent.getBoundingClientRect();
+        drag = {
+          dx: event.clientX - panelRect.left,
+          dy: event.clientY - panelRect.top,
+          parentRect,
+        };
+        panel.setPointerCapture?.(event.pointerId);
+      });
+      window.addEventListener('pointermove', (event) => {
+        if (!drag) return;
+        const panel = $('dialogue');
+        panel.style.left = Math.max(0, event.clientX - drag.parentRect.left - drag.dx) + 'px';
+        panel.style.top = Math.max(0, event.clientY - drag.parentRect.top - drag.dy) + 'px';
+      });
+      window.addEventListener('pointerup', () => { drag = null; });
+    }
 
     $('btnObserve').addEventListener('click', () => {
       if (state.thinking) return;

@@ -14,6 +14,10 @@ export const CANON = {
     'tavern.door': {
       name: '门口',
       description: '雨从傍晚就没停。灯是这条街上唯一还亮着的。',
+      anchors: [
+        { id: 'anchor.door', name: '门', x: 0.5, y: 0.52 },
+        { id: 'anchor.doorlamp', name: '门灯', x: 0.72, y: 0.28 },
+      ],
     },
     'tavern.bar': {
       name: '吧台',
@@ -21,15 +25,25 @@ export const CANON = {
       slots: {
         cellarOpen: { label: '地窖锁', type: 'bool', initial: false, widget: 'square' },
       },
+      anchors: [
+        { id: 'anchor.counter', name: '吧台', x: 0.5, y: 0.62 },
+        { id: 'anchor.lamp', name: '吊灯', x: 0.55, y: 0.14 },
+      ],
       props: [
-        { id: 'prop.counter', name: '吧台', x: 0.5, y: 0.62 },
-        { id: 'prop.lamp', name: '吊灯', x: 0.55, y: 0.16 },
-        { id: 'prop.mug', name: '杯子', x: 0.44, y: 0.55 },
+        { id: 'prop.mug', name: '杯子', anchor: 'anchor.counter', relation: 'at' },
+        { id: 'prop.cloth', name: '抹布', anchor: 'anchor.counter', relation: 'near' },
       ],
     },
     'tavern.corner': {
       name: '角落',
       description: '最里面那张桌子。桌面上有水渍，边缘起毛的纸压着一枚蜡印。',
+      anchors: [
+        { id: 'anchor.table', name: '桌子', x: 0.46, y: 0.58 },
+      ],
+      props: [
+        { id: 'prop.paper', name: '蜡印纸', anchor: 'anchor.table', relation: 'at' },
+        { id: 'prop.cup', name: '冷掉的酒', anchor: 'anchor.table', relation: 'near' },
+      ],
     },
   },
 
@@ -41,12 +55,12 @@ export const CANON = {
         relation: { label: '关系', type: 'number', min: -5, max: 5, initial: 0, widget: 'bar' },
         keyLent: { label: '钥匙', type: 'bool', initial: false, widget: 'square' },
       },
-      placement: { x: 0.72, y: 0.38 },
+      placement: { anchor: 'anchor.counter', relation: 'behind', certainty: 0.95 },
     },
     'npc.salt_merchant': {
       name: '灰袍客人',
       detail: '坐在靠窗那张桌子上，面前的杯子没动过',
-      placement: { x: 0.24, y: 0.52 },
+      placement: { anchor: 'anchor.counter', relation: 'left-of', certainty: 0.85 },
     },
   },
 
