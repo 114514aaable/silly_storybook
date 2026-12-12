@@ -1165,6 +1165,15 @@
       sendText(text);
     };
 
+    $('btnObserve').addEventListener('click', () => {
+      if (state.thinking) return;
+      setThinking(true);
+      api('/api/observe', {})
+        .then(applyPayload)
+        .catch((error) => toast('观察失败：' + error.message))
+        .finally(() => setThinking(false));
+    });
+
     $('intentSend').addEventListener('click', sendIntent);
     $('intentInput').addEventListener('keydown', (event) => {
       if (event.key === 'Enter') sendIntent();

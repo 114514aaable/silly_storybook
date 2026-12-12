@@ -21,6 +21,7 @@ import { loadCodex } from '../../codex/loader.mjs';
 import { EFFECT_OPS } from '../../contracts/effect.mjs';
 import { matchChoice, proposeImprov } from '../../runtime/improv.mjs';
 import { suggestOptions } from '../../runtime/options.mjs';
+import { fallbackObserve, observeScene } from '../../runtime/observe.mjs';
 import { sanitizeEffects, validateObserverOutput } from '../../runtime/observer.mjs';
 import { createStoryRuntime } from '../../runtime/bootstrap.mjs';
 import { buildShelfModel, storyMetaOf } from '../../runtime/menu.mjs';
@@ -398,6 +399,38 @@ export function createServer(options = {}) {
         const runtime = requireStory(app);
         const limit = Number.parseInt(url.searchParams.get('limit') ?? '20', 10);
         sendJson(response, 200, runtime.query({ kind: 'journal', limit: Number.isInteger(limit) ? limit : 20 }));
+        return;
+      }
+
+      if (request.method === 'POST' && url.pathname === '/api/observe') {
+        const runtime = requireStory(app);
+        const zone = runtime.view.scene?.zones?.find((item) => item.id === runtime.view.scene.scope?.id);
+        const scene = {
+          title: runtime.view.sceneTitle,
+          zone: zone?.name ?? '',
+          description: zone?.description ?? '',
+          entities: (runtime.view.scene?.entities ?? []).map((entity) => ({ id: entity.id, name: entity.name })),
+          actions: runtime.choices.map((choice) => ({ id: choice.id, label: choice.label })),
+        };
+
+        let narration = '';
+        if (args.llm.key) {
+          try {
+            narration = await observeScene({
+              config: { base: args.llm.base, model: args.llm.model, apiKey: args.llm.key },
+              scene,
+              inventory: Object.entries(runtime.state.inventory ?? {})
+                .filter(([, count]) => count > 0)
+                .map(([id, count]) => ({ id, name: id.replace(/^item\./, ''), count })),
+            });
+          } catch {
+            narration = '';
+          }
+        }
+        if (!narration) narration = fallbackObserve(scene);
+
+        const outcome = runtime.submitImprov({ outcome: 'success', narration, effects: [], actionId: 'observe' });
+        sendJson(response, 200, await appPayload(app, args.windowConfig, { outcome, routed: 'observe' }));
         return;
       }
 
