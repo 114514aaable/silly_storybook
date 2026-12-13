@@ -21,22 +21,26 @@ export const WINDOW_TITLES = {
 
 export const WINDOW_VERSION = 1;
 
-/** 默认摆位：左右两列 + 底部一条，互不重叠；场景铺底。 */
+/** 默认摆位：沿用原网格（左栏 / 中区 / 右栏 / 底部），互不重叠。 */
 export function defaultWindows(size = { w: 1200, h: 760 }) {
   const { w, h } = size;
   const gap = 10;
-  const leftW = Math.min(260, Math.round(w * 0.22));
-  const rightW = Math.min(420, Math.round(w * 0.34));
-  const bottomH = Math.min(140, Math.round(h * 0.18));
-  const rightX = w - rightW - gap;
-  const logH = Math.min(220, Math.round(h * 0.28));
-  const choicesH = Math.min(220, Math.round(h * 0.28));
+  const leftW = Math.min(300, Math.round(w * 0.24));
+  const rightW = Math.max(320, Math.min(520, Math.round(w * 0.34)));
+  const viewW = Math.max(240, w - leftW - rightW - gap * 3);
 
-  const infoY = gap + 240 + gap;
-  const infoH = Math.max(120, h - infoY - bottomH - gap * 2);
+  const statusH = Math.max(180, Math.round((h - gap * 3) * 0.48));
+  const infoY = gap + statusH + gap;
+  const infoH = Math.max(120, h - infoY - gap);
 
-  const settingsY = gap + logH + gap + choicesH + gap;
-  const settingsH = Math.max(80, h - settingsY - gap);
+  const choicesH = Math.max(220, Math.round((h - gap * 3) * 0.62));
+  const settingsY = gap + choicesH + gap;
+  const settingsH = Math.max(90, h - settingsY - gap);
+
+  const bagH = Math.max(110, Math.round(h * 0.3));
+  const bagY = h - bagH - gap;
+  const logH = Math.min(220, Math.max(120, Math.round(h * 0.24)));
+  const logY = Math.max(gap, bagY - logH - gap);
 
   return {
     version: WINDOW_VERSION,
@@ -44,17 +48,14 @@ export function defaultWindows(size = { w: 1200, h: 760 }) {
     windows: {
       scene: { x: 0, y: 0, w: w - 2, h: h - 2, z: 1, min: false, vis: true },
 
-      status: { x: gap, y: gap, w: leftW, h: 240, z: 3, min: false, vis: true },
+      status: { x: gap, y: gap, w: leftW, h: statusH, z: 3, min: false, vis: true },
       info: { x: gap, y: infoY, w: leftW, h: infoH, z: 3, min: false, vis: true },
 
-      log: { x: rightX, y: gap, w: rightW, h: logH, z: 4, min: false, vis: true },
-      choices: { x: rightX, y: gap + logH + gap, w: rightW, h: choicesH, z: 4, min: false, vis: true },
-      settings: { x: rightX, y: settingsY, w: rightW, h: settingsH, z: 5, min: false, vis: true },
+      choices: { x: w - rightW - gap, y: gap, w: rightW, h: choicesH, z: 4, min: false, vis: true },
+      settings: { x: w - rightW - gap, y: settingsY, w: rightW, h: settingsH, z: 4, min: false, vis: true },
 
-      bag: {
-        x: leftW + gap * 2, y: h - bottomH - gap,
-        w: Math.max(200, rightX - leftW - gap * 2), h: bottomH, z: 6, min: false, vis: true,
-      },
+      bag: { x: leftW + gap * 2, y: bagY, w: viewW, h: bagH, z: 5, min: false, vis: true },
+      log: { x: leftW + gap * 2, y: logY, w: viewW, h: logH, z: 6, min: false, vis: true },
     },
   };
 }
