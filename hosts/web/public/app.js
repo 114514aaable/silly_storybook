@@ -1416,6 +1416,18 @@
     document.addEventListener('click', closeWinManager);
 
     applyWindows();
+
+    const debug = document.createElement('div');
+    debug.id = 'winDebug';
+    debug.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:9999;font:11px monospace;color:#ffd479;background:rgba(0,0,0,.7);padding:4px 6px;white-space:pre;';
+    const size = screenSize();
+    const lines = ['canvas ' + size.w + 'x' + size.h];
+    for (const id of winCore.WINDOW_IDS) {
+      const win = wins.windows[id];
+      lines.push(id + ' ' + win.x + ',' + win.y + ' ' + win.w + 'x' + win.h + (win.vis ? '' : ' hidden') + (win.min ? ' min' : ''));
+    }
+    debug.textContent = lines.join('\n');
+    document.body.appendChild(debug);
   }
 
   function bind() {
