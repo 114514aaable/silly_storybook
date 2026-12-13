@@ -1152,6 +1152,81 @@
 
   const ZONE_LABEL = { left: '左', center: '中', right: '右', bottom: '下' };
 
+
+  function zoneAt(x, y) {
+    const el = document.elementFromPoint(x, y);
+    return el ? el.closest('.zone[data-zone]')?.dataset.zone ?? null : null;
+  }
+
+  function highlightZone(x, y) {
+    const target = zoneAt(x, y);
+    for (const zone of document.querySelectorAll('.zone[data-zone]')) {
+      zone.classList.toggle('dock-over', zone.dataset.zone === target);
+    }
+  }
+
+  function clearDockDrag() {
+    document.body.classList.remove('is-dragging');
+    for (const zone of document.querySelectorAll('.zone.dock-over')) zone.classList.remove('dock-over');
+    document.querySelectorAll('.dock-ghost').forEach((node) => node.remove());
+  }
+
+  function makeTabDraggable(button, id) {
+    let start = null;
+    let ghost = null;
+    let moved = false;
+
+    button.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      start = { x: event.clientX, y: event.clientY };
+      moved = false;
+      button.setPointerCapture?.(event.pointerId);
+    });
+
+    button.addEventListener('pointermove', (event) => {
+      if (!start) return;
+      if (!moved && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 6) return;
+
+      if (!moved) {
+        moved = true;
+        document.body.classList.add('is-dragging');
+        ghost = document.createElement('div');
+        ghost.className = 'dock-ghost';
+        const meta = layoutCore.PANELS.find((panel) => panel.id === id);
+        ghost.textContent = meta ? meta.title : id;
+        document.body.appendChild(ghost);
+      }
+
+      event.preventDefault();
+      ghost.style.left = event.clientX + 10 + 'px';
+      ghost.style.top = event.clientY + 10 + 'px';
+      highlightZone(event.clientX, event.clientY);
+    });
+
+    button.addEventListener('pointerup', (event) => {
+      if (!start) return;
+      if (moved) {
+        const target = zoneAt(event.clientX, event.clientY);
+        if (target) {
+          layout = layoutCore.movePanel(layout, id, target);
+          persistLayout();
+          renderLayout();
+        }
+        clearDockDrag();
+        event.preventDefault();
+      }
+      start = null;
+    });
+
+    button.addEventListener('click', (event) => {
+      if (moved) {
+        moved = false;
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    });
+  }
+
   function renderTabs() {
     for (const zone of layoutCore.ZONES) {
       const host = zoneEl(zone);
@@ -1176,6 +1251,7 @@
           persistLayout();
           renderLayout();
         });
+        makeTabDraggable(button, id);
         bar.appendChild(button);
       }
     }

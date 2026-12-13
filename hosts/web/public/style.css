@@ -1373,3 +1373,17 @@ body.reduce-motion * { transition: none !important; animation: none !important; 
   font-size: 11px;
   cursor: pointer;
 }
+/* 拖动标签时的防护与幽灵 */
+body.is-dragging { user-select: none; cursor: grabbing; }
+body.is-dragging * { user-select: none !important; }
+.dock-ghost {
+  position: fixed;
+  z-index: 300;
+  pointer-events: none;
+  padding: 4px 10px;
+  background: #11171f;
+  border: 1px solid var(--accent);
+  color: var(--ink);
+  font-size: 12px;
+}
+.zone-tab { touch-action: none; }
