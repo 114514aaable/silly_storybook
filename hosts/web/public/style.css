@@ -1387,3 +1387,5 @@ body.is-dragging * { user-select: none !important; }
   font-size: 12px;
 }
 .zone-tab { touch-action: none; }
+.zone-tab, .zone-tabs { user-select: none; -webkit-user-select: none; }
+body.is-dragging, body.is-dragging * { user-select: none !important; -webkit-user-select: none !important; }

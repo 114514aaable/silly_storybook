@@ -1176,16 +1176,37 @@
     let ghost = null;
     let moved = false;
 
-    button.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0) return;
-      start = { x: event.clientX, y: event.clientY };
-      moved = false;
-      button.setPointerCapture?.(event.pointerId);
-    });
+    const blockSelect = (event) => {
+      if (moved) event.preventDefault();
+    };
 
-    button.addEventListener('pointermove', (event) => {
+    const finish = (event) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', finish);
+      document.removeEventListener('selectstart', blockSelect, true);
+
+      if (start && moved) {
+        const target = zoneAt(event.clientX, event.clientY);
+        if (target) {
+          layout = layoutCore.movePanel(layout, id, target);
+          persistLayout();
+          renderLayout();
+        }
+        event.preventDefault();
+        event.stopPropagation();
+      }
+
+      if (ghost) ghost.remove();
+      ghost = null;
+      start = null;
+      moved = false;
+      document.body.classList.remove('is-dragging');
+      for (const zone of document.querySelectorAll('.zone.dock-over')) zone.classList.remove('dock-over');
+    };
+
+    const onMove = (event) => {
       if (!start) return;
-      if (!moved && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 6) return;
+      if (!moved && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 5) return;
 
       if (!moved) {
         moved = true;
@@ -1200,29 +1221,29 @@
       event.preventDefault();
       ghost.style.left = event.clientX + 10 + 'px';
       ghost.style.top = event.clientY + 10 + 'px';
-      highlightZone(event.clientX, event.clientY);
-    });
 
-    button.addEventListener('pointerup', (event) => {
-      if (!start) return;
-      if (moved) {
-        const target = zoneAt(event.clientX, event.clientY);
-        if (target) {
-          layout = layoutCore.movePanel(layout, id, target);
-          persistLayout();
-          renderLayout();
-        }
-        clearDockDrag();
-        event.preventDefault();
+      const target = zoneAt(event.clientX, event.clientY);
+      for (const zone of document.querySelectorAll('.zone[data-zone]')) {
+        zone.classList.toggle('dock-over', zone.dataset.zone === target);
       }
-      start = null;
+    };
+
+    button.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      start = { x: event.clientX, y: event.clientY };
+      moved = false;
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', finish);
+      document.addEventListener('selectstart', blockSelect, true);
     });
 
     button.addEventListener('click', (event) => {
       if (moved) {
-        moved = false;
         event.preventDefault();
         event.stopPropagation();
+        moved = false;
       }
     });
   }
