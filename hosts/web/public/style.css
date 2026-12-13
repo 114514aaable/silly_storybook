@@ -1389,3 +1389,54 @@ body.is-dragging * { user-select: none !important; }
 .zone-tab { touch-action: none; }
 .zone-tab, .zone-tabs { user-select: none; -webkit-user-select: none; }
 body.is-dragging, body.is-dragging * { user-select: none !important; -webkit-user-select: none !important; }
+/* ---------------------------------------------------------------- 浮动窗口（MDI） */
+
+.game-screen { position: relative; }
+[data-dock].win {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 120px;
+  min-height: 34px;
+  background: rgba(10, 14, 20, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+[data-dock].win > .panel-head,
+.win > .win-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.win > .win-bar > span:first-child {
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  color: var(--ink-dim);
+}
+.win-actions { margin-left: auto; display: flex; gap: 4px; }
+.win-btn {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--ink-faint);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+.win-btn:hover { color: var(--ink); border-color: var(--accent); }
+.win.is-min { height: 34px !important; }
+.win.is-min > *:not(.panel-head):not(.win-bar) { display: none; }
+body.is-dragging, body.is-dragging * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  cursor: grabbing !important;
+}

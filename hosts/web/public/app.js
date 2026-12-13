@@ -1118,197 +1118,149 @@
   // ------------------------------------------------------------ 绑定
 
 
-  // ------------------------------------------------------------ 停靠区（标签页 + 面板管理器）
+  // ------------------------------------------------------------ 浮动窗口（MDI）
 
-  const LAYOUT_KEY = 'storybook.layout.v2';
-  let layoutCore = null;
-  let layout = null;
-  let dockReady = false;
+  const WIN_KEY = 'storybook.windows.v1';
+  let winCore = null;
+  let wins = null;
+  let winReady = false;
+  let winDrag = null;
 
-  function loadLayout() {
+  function screenSize() {
+    const rect = $('gameScreen').getBoundingClientRect();
+    return { w: Math.max(320, Math.round(rect.width)), h: Math.max(240, Math.round(rect.height)) };
+  }
+
+  function loadWins() {
     try {
-      const raw = localStorage.getItem(LAYOUT_KEY);
+      const raw = localStorage.getItem(WIN_KEY);
       return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
     }
   }
 
-  function persistLayout() {
+  function saveWins() {
     try {
-      localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
+      localStorage.setItem(WIN_KEY, JSON.stringify(wins));
     } catch {
-      // 忽略存储失败
+      // 忽略
     }
   }
 
-  function panelEl(id) {
+  function winEl(id) {
     return document.querySelector('[data-dock="' + id + '"]');
   }
 
-  function zoneEl(zone) {
-    return document.querySelector('.zone[data-zone="' + zone + '"]');
-  }
-
-  const ZONE_LABEL = { left: '左', center: '中', right: '右', bottom: '下' };
-
-
-  function zoneAt(x, y) {
-    const el = document.elementFromPoint(x, y);
-    return el ? el.closest('.zone[data-zone]')?.dataset.zone ?? null : null;
-  }
-
-  function highlightZone(x, y) {
-    const target = zoneAt(x, y);
-    for (const zone of document.querySelectorAll('.zone[data-zone]')) {
-      zone.classList.toggle('dock-over', zone.dataset.zone === target);
+  function applyWindows() {
+    for (const id of winCore.WINDOW_IDS) {
+      const el = winEl(id);
+      if (!el) continue;
+      const win = wins.windows[id];
+      el.classList.add('win');
+      el.style.left = win.x + 'px';
+      el.style.top = win.y + 'px';
+      el.style.width = win.w + 'px';
+      el.style.height = win.h + 'px';
+      el.style.zIndex = String(win.z);
+      el.style.display = win.vis ? 'flex' : 'none';
+      el.classList.toggle('is-min', win.min);
     }
   }
 
-  function clearDockDrag() {
-    document.body.classList.remove('is-dragging');
-    for (const zone of document.querySelectorAll('.zone.dock-over')) zone.classList.remove('dock-over');
-    document.querySelectorAll('.dock-ghost').forEach((node) => node.remove());
+  function ensureChrome(el, id) {
+    let bar = el.querySelector(':scope > .win-bar');
+    if (!bar) {
+      const head = el.querySelector(':scope > .panel-head');
+      if (head) {
+        bar = head;
+        bar.classList.add('win-bar');
+      } else {
+        bar = document.createElement('div');
+        bar.className = 'win-bar';
+        const title = document.createElement('span');
+        title.textContent = winCore.WINDOW_TITLES[id];
+        bar.appendChild(title);
+        el.prepend(bar);
+      }
+    }
+
+    if (!bar.querySelector('.win-actions')) {
+      const actions = document.createElement('span');
+      actions.className = 'win-actions';
+
+      const min = document.createElement('button');
+      min.type = 'button';
+      min.className = 'win-btn';
+      min.textContent = '—';
+      min.title = '最小化';
+      min.addEventListener('click', (event) => {
+        event.stopPropagation();
+        wins = winCore.toggleMin(wins, id);
+        saveWins();
+        applyWindows();
+      });
+      actions.appendChild(min);
+
+      const hide = document.createElement('button');
+      hide.type = 'button';
+      hide.className = 'win-btn';
+      hide.textContent = '×';
+      hide.title = '隐藏';
+      hide.addEventListener('click', (event) => {
+        event.stopPropagation();
+        wins = winCore.toggleVis(wins, id);
+        saveWins();
+        applyWindows();
+      });
+      actions.appendChild(hide);
+
+      bar.appendChild(actions);
+    }
+    return bar;
   }
 
-  function makeTabDraggable(button, id) {
-    let start = null;
-    let ghost = null;
-    let moved = false;
-
-    const blockSelect = (event) => {
-      if (moved) event.preventDefault();
-    };
-
-    const finish = (event) => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', finish);
-      document.removeEventListener('selectstart', blockSelect, true);
-
-      if (start && moved) {
-        const target = zoneAt(event.clientX, event.clientY);
-        if (target) {
-          layout = layoutCore.movePanel(layout, id, target);
-          persistLayout();
-          renderLayout();
-        }
-        event.preventDefault();
-        event.stopPropagation();
-      }
-
-      if (ghost) ghost.remove();
-      ghost = null;
-      start = null;
-      moved = false;
-      document.body.classList.remove('is-dragging');
-      for (const zone of document.querySelectorAll('.zone.dock-over')) zone.classList.remove('dock-over');
-    };
-
-    const onMove = (event) => {
-      if (!start) return;
-      if (!moved && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 5) return;
-
-      if (!moved) {
-        moved = true;
-        document.body.classList.add('is-dragging');
-        ghost = document.createElement('div');
-        ghost.className = 'dock-ghost';
-        const meta = layoutCore.PANELS.find((panel) => panel.id === id);
-        ghost.textContent = meta ? meta.title : id;
-        document.body.appendChild(ghost);
-      }
-
-      event.preventDefault();
-      ghost.style.left = event.clientX + 10 + 'px';
-      ghost.style.top = event.clientY + 10 + 'px';
-
-      const target = zoneAt(event.clientX, event.clientY);
-      for (const zone of document.querySelectorAll('.zone[data-zone]')) {
-        zone.classList.toggle('dock-over', zone.dataset.zone === target);
-      }
-    };
-
-    button.addEventListener('pointerdown', (event) => {
+  function bindDrag(el, id, bar) {
+    bar.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
+      if (event.target.closest('.win-btn')) return;
+
       event.preventDefault();
-      start = { x: event.clientX, y: event.clientY };
-      moved = false;
+      wins = winCore.raiseWindow(wins, id);
+      applyWindows();
+
+      const startX = event.clientX;
+      const startY = event.clientY;
+      const origin = { x: wins.windows[id].x, y: wins.windows[id].y };
+      winDrag = id;
+      document.body.classList.add('is-dragging');
+
+      const onMove = (moveEvent) => {
+        if (!winDrag) return;
+        const next = winCore.moveWindow(wins, id, origin.x + moveEvent.clientX - startX, origin.y + moveEvent.clientY - startY);
+        wins = winCore.clampWindows(next, screenSize());
+        applyWindows();
+      };
+
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        winDrag = null;
+        document.body.classList.remove('is-dragging');
+        saveWins();
+      };
 
       window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', finish);
-      document.addEventListener('selectstart', blockSelect, true);
-    });
-
-    button.addEventListener('click', (event) => {
-      if (moved) {
-        event.preventDefault();
-        event.stopPropagation();
-        moved = false;
-      }
+      window.addEventListener('pointerup', onUp, { once: true });
     });
   }
 
-  function renderTabs() {
-    for (const zone of layoutCore.ZONES) {
-      const host = zoneEl(zone);
-      if (!host) continue;
-
-      let bar = host.querySelector(':scope > .zone-tabs');
-      if (!bar) {
-        bar = document.createElement('div');
-        bar.className = 'zone-tabs';
-        host.prepend(bar);
-      }
-      bar.innerHTML = '';
-
-      for (const id of layout.zones[zone]) {
-        const meta = layoutCore.PANELS.find((panel) => panel.id === id);
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'zone-tab' + (layout.active[zone] === id ? ' is-active' : '');
-        button.textContent = meta ? meta.title : id;
-        button.addEventListener('click', () => {
-          layout = layoutCore.setActive(layout, zone, id);
-          persistLayout();
-          renderLayout();
-        });
-        makeTabDraggable(button, id);
-        bar.appendChild(button);
-      }
-    }
-  }
-
-  function renderPanels() {
-    for (const id of layoutCore.PANEL_IDS) {
-      const el = panelEl(id);
-      if (!el) continue;
-      el.classList.remove('is-active');
-    }
-
-    for (const zone of layoutCore.ZONES) {
-      const host = zoneEl(zone);
-      if (!host) continue;
-      for (const id of layout.zones[zone]) {
-        const el = panelEl(id);
-        if (!el) continue;
-        if (!host.contains(el)) host.appendChild(el);
-        if (layout.active[zone] === id) el.classList.add('is-active');
-      }
-    }
-  }
-
-  function renderLayout() {
-    if (!layoutCore || !layout) return;
-    renderTabs();
-    renderPanels();
-  }
-
-  function closePanelManager() {
+  function closeWinManager() {
     document.querySelectorAll('.panel-manager').forEach((node) => node.remove());
   }
 
-  function openPanelManager() {
-    closePanelManager();
+  function openWinManager() {
+    closeWinManager();
 
     const drawer = document.createElement('div');
     drawer.className = 'panel-manager';
@@ -1316,70 +1268,101 @@
 
     const title = document.createElement('div');
     title.className = 'pm-title';
-    title.textContent = '面板';
+    title.textContent = '窗口';
     drawer.appendChild(title);
 
-    for (const panel of layoutCore.PANELS) {
+    for (const id of winCore.WINDOW_IDS) {
+      const win = wins.windows[id];
       const row = document.createElement('div');
       row.className = 'pm-row';
 
       const name = document.createElement('span');
       name.className = 'pm-name';
-      name.textContent = panel.title;
+      name.textContent = winCore.WINDOW_TITLES[id] + (win.vis ? '' : '（已隐藏）');
       row.appendChild(name);
 
-      const zone = layoutCore.zoneOf(layout, panel.id);
-      for (const item of layoutCore.ZONES) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'pm-zone' + (zone === item ? ' is-active' : '');
-        button.textContent = ZONE_LABEL[item];
-        button.addEventListener('click', () => {
-          layout = layoutCore.movePanel(layout, panel.id, item);
-          persistLayout();
-          renderLayout();
-          openPanelManager();
-        });
-        row.appendChild(button);
-      }
-
-      const hidden = layout.hidden.includes(panel.id);
       const toggle = document.createElement('button');
       toggle.type = 'button';
       toggle.className = 'pm-hide';
-      toggle.textContent = hidden ? '显示' : '隐藏';
+      toggle.textContent = win.vis ? '隐藏' : '显示';
       toggle.addEventListener('click', () => {
-        layout = hidden ? layoutCore.showPanel(layout, panel.id) : layoutCore.hidePanel(layout, panel.id);
-        persistLayout();
-        renderLayout();
-        openPanelManager();
+        wins = winCore.toggleVis(wins, id);
+        saveWins();
+        applyWindows();
+        openWinManager();
       });
       row.appendChild(toggle);
 
+      const min = document.createElement('button');
+      min.type = 'button';
+      min.className = 'pm-hide';
+      min.textContent = win.min ? '展开' : '最小化';
+      min.addEventListener('click', () => {
+        wins = winCore.toggleMin(wins, id);
+        saveWins();
+        applyWindows();
+        openWinManager();
+      });
+      row.appendChild(min);
+
       drawer.appendChild(row);
     }
+
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.className = 'pm-hide';
+    reset.style.margin = '8px 6px 2px';
+    reset.textContent = '重置所有窗口';
+    reset.addEventListener('click', () => {
+      wins = winCore.defaultWindows(screenSize());
+      saveWins();
+      applyWindows();
+      closeWinManager();
+    });
+    drawer.appendChild(reset);
 
     document.body.appendChild(drawer);
 
     const rect = document.getElementById('btnPanelManager')?.getBoundingClientRect();
     if (rect) {
-      drawer.style.left = Math.max(8, Math.min(window.innerWidth - 260, rect.left - 200)) + 'px';
+      drawer.style.left = Math.max(8, Math.min(window.innerWidth - 280, rect.left - 200)) + 'px';
       drawer.style.top = rect.bottom + 8 + 'px';
     }
   }
 
   async function initDock() {
-    if (dockReady) return;
-    dockReady = true;
+    if (winReady) return;
+    winReady = true;
 
     try {
-      layoutCore = await import('./layout-core.mjs');
+      winCore = await import('./windows-core.mjs');
     } catch (error) {
-      dockReady = false;
-      toast('布局模块没加载：' + error.message);
+      winReady = false;
+      toast('窗口模块没加载：' + error.message);
       return;
     }
-    layout = layoutCore.normalizeLayout(loadLayout());
+
+    // 把面板从网格区里搬到游戏屏幕，去掉区容器
+    const screen = $('gameScreen');
+    for (const zone of [...document.querySelectorAll('.zone[data-zone]')]) {
+      for (const panel of [...zone.querySelectorAll(':scope > [data-dock]')]) {
+        screen.appendChild(panel);
+      }
+      zone.remove();
+    }
+
+    wins = winCore.normalizeWindows(loadWins(), screenSize());
+
+    for (const id of winCore.WINDOW_IDS) {
+      const el = winEl(id);
+      if (!el) continue;
+      const bar = ensureChrome(el, id);
+      bindDrag(el, id, bar);
+      el.addEventListener('pointerdown', () => {
+        wins = winCore.raiseWindow(wins, id);
+        applyWindows();
+      });
+    }
 
     let button = document.getElementById('btnPanelManager');
     if (!button) {
@@ -1387,26 +1370,18 @@
       button.type = 'button';
       button.id = 'btnPanelManager';
       button.className = 'panel-manager-btn';
-      button.textContent = '面板';
+      button.textContent = '窗口';
       document.body.appendChild(button);
     }
+    button.textContent = '窗口';
     button.addEventListener('click', (event) => {
       event.stopPropagation();
-      openPanelManager();
+      openWinManager();
     });
 
-    document.addEventListener('click', closePanelManager);
+    document.addEventListener('click', closeWinManager);
 
-    const reset = document.getElementById('btnDockReset');
-    if (reset) {
-      reset.addEventListener('click', () => {
-        layout = layoutCore.defaultLayout();
-        persistLayout();
-        renderLayout();
-      });
-    }
-
-    renderLayout();
+    applyWindows();
   }
 
   function bind() {
