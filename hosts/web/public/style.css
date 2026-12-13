@@ -1391,7 +1391,7 @@ body.is-dragging * { user-select: none !important; }
 body.is-dragging, body.is-dragging * { user-select: none !important; -webkit-user-select: none !important; }
 /* ---------------------------------------------------------------- 浮动窗口（MDI） */
 
-.game-screen { position: relative; }
+.game-screen { position: absolute; inset: 0; }
 [data-dock].win {
   position: absolute;
   display: flex;
