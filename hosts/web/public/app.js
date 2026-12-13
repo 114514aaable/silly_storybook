@@ -1356,6 +1356,7 @@
     for (const id of winCore.WINDOW_IDS) {
       const el = winEl(id);
       if (!el) continue;
+      if (id === 'scene') continue; // 场景是底图，不拖动、不抬升
       const bar = ensureChrome(el, id);
       bindDrag(el, id, bar);
       el.addEventListener('pointerdown', () => {
