@@ -1217,6 +1217,37 @@
 
       bar.appendChild(actions);
     }
+
+    if (!el.querySelector(':scope > .win-resize')) {
+      const grip = document.createElement('div');
+      grip.className = 'win-resize';
+      grip.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+
+        const startX = event.clientX;
+        const startY = event.clientY;
+        const origin = { w: wins.windows[id].w, h: wins.windows[id].h };
+        wins = winCore.raiseWindow(wins, id);
+        applyWindows();
+
+        const onMove = (moveEvent) => {
+          wins = winCore.resizeWindow(wins, id, origin.w + moveEvent.clientX - startX, origin.h + moveEvent.clientY - startY);
+          wins = winCore.clampWindows(wins, screenSize());
+          applyWindows();
+        };
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          saveWins();
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp, { once: true });
+      });
+      el.appendChild(grip);
+    }
+
     return bar;
   }
 

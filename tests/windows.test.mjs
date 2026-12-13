@@ -15,7 +15,7 @@ const SIZE = { w: 1200, h: 760 };
 
 test('默认窗口：场景铺底，其他窗口在屏幕内', () => {
   const state = defaultWindows(SIZE);
-  assert.equal(state.windows.scene.w, 1200);
+  assert.equal(state.windows.scene.w, 1198);
   assert.equal(state.windows.scene.z, 1);
   assert.ok(state.windows.status.x >= 0);
   assert.ok(state.windows.log.x + state.windows.log.w <= SIZE.w);

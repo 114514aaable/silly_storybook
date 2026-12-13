@@ -21,20 +21,40 @@ export const WINDOW_TITLES = {
 
 export const WINDOW_VERSION = 1;
 
-/** 默认摆位：场景铺底，其他窗口浮在上面。 */
+/** 默认摆位：左右两列 + 底部一条，互不重叠；场景铺底。 */
 export function defaultWindows(size = { w: 1200, h: 760 }) {
   const { w, h } = size;
+  const gap = 10;
+  const leftW = Math.min(260, Math.round(w * 0.22));
+  const rightW = Math.min(420, Math.round(w * 0.34));
+  const bottomH = Math.min(140, Math.round(h * 0.18));
+  const rightX = w - rightW - gap;
+  const logH = Math.min(220, Math.round(h * 0.28));
+  const choicesH = Math.min(220, Math.round(h * 0.28));
+
+  const infoY = gap + 240 + gap;
+  const infoH = Math.max(120, h - infoY - bottomH - gap * 2);
+
+  const settingsY = gap + logH + gap + choicesH + gap;
+  const settingsH = Math.max(80, h - settingsY - gap);
+
   return {
     version: WINDOW_VERSION,
     z: 10,
     windows: {
-      scene: { x: 0, y: 0, w, h, z: 1, min: false, vis: true },
-      status: { x: 12, y: 12, w: 250, h: 280, z: 3, min: false, vis: true },
-      info: { x: 12, y: 304, w: 250, h: 250, z: 3, min: false, vis: true },
-      log: { x: Math.max(280, w - 440), y: 12, w: 420, h: 300, z: 4, min: false, vis: true },
-      choices: { x: Math.max(280, w - 440), y: 324, w: 420, h: 300, z: 4, min: false, vis: true },
-      settings: { x: Math.max(280, w - 440), y: Math.max(0, h - 180), w: 420, h: 168, z: 4, min: false, vis: true },
-      bag: { x: 280, y: Math.max(0, h - 140), w: Math.min(520, w - 300), h: 128, z: 5, min: false, vis: true },
+      scene: { x: 0, y: 0, w: w - 2, h: h - 2, z: 1, min: false, vis: true },
+
+      status: { x: gap, y: gap, w: leftW, h: 240, z: 3, min: false, vis: true },
+      info: { x: gap, y: infoY, w: leftW, h: infoH, z: 3, min: false, vis: true },
+
+      log: { x: rightX, y: gap, w: rightW, h: logH, z: 4, min: false, vis: true },
+      choices: { x: rightX, y: gap + logH + gap, w: rightW, h: choicesH, z: 4, min: false, vis: true },
+      settings: { x: rightX, y: settingsY, w: rightW, h: settingsH, z: 5, min: false, vis: true },
+
+      bag: {
+        x: leftW + gap * 2, y: h - bottomH - gap,
+        w: Math.max(200, rightX - leftW - gap * 2), h: bottomH, z: 6, min: false, vis: true,
+      },
     },
   };
 }
@@ -113,5 +133,13 @@ export function clampWindows(state, size = { w: 1200, h: 760 }) {
     win.x = Math.min(Math.max(-win.w + 80, win.x), size.w - 60);
     win.y = Math.min(Math.max(0, win.y), size.h - 30);
   }
+  return next;
+}
+export function resizeWindow(state, id, w, h) {
+  const next = cloneWindows(state);
+  const win = next.windows[id];
+  if (!win) return next;
+  win.w = Math.max(160, Math.round(w));
+  win.h = Math.max(80, Math.round(h));
   return next;
 }
