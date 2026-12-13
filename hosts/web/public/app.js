@@ -1424,7 +1424,10 @@
     const lines = ['canvas ' + size.w + 'x' + size.h];
     for (const id of winCore.WINDOW_IDS) {
       const win = wins.windows[id];
-      lines.push(id + ' ' + win.x + ',' + win.y + ' ' + win.w + 'x' + win.h + (win.vis ? '' : ' hidden') + (win.min ? ' min' : ''));
+      const el = winEl(id);
+      const box = el ? el.getBoundingClientRect() : null;
+      const parent = el ? el.parentElement?.className ?? '?' : '?';
+      lines.push(id + ' ' + win.x + ',' + win.y + ' ' + win.w + 'x' + win.h + (win.vis ? '' : ' hidden') + (win.min ? ' min' : '') + ' → ' + (box ? Math.round(box.width) + 'x' + Math.round(box.height) : 'no-el') + ' in ' + parent);
     }
     debug.textContent = lines.join('\n');
     document.body.appendChild(debug);
