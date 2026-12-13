@@ -1117,6 +1117,95 @@
 
   // ------------------------------------------------------------ 绑定
 
+
+  // ------------------------------------------------------------ 停靠区
+
+  const DOCK_KEY = 'storybook.dock.v1';
+  const DEFAULT_DOCK = {
+    left: ['status', 'info'],
+    center: ['scene', 'log'],
+    right: ['choices', 'settings'],
+    bottom: ['bag'],
+  };
+
+  let dockReady = false;
+
+  function readDockLayout() {
+    try {
+      const raw = localStorage.getItem(DOCK_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function applyDockLayout(layout) {
+    for (const [zoneName, ids] of Object.entries(layout)) {
+      const zone = document.querySelector('.zone[data-zone="' + zoneName + '"]');
+      if (!zone) continue;
+      for (const id of ids) {
+        const panel = document.querySelector('[data-dock="' + id + '"]');
+        if (panel && !zone.contains(panel)) zone.appendChild(panel);
+      }
+    }
+  }
+
+  function saveDockLayout() {
+    const layout = {};
+    for (const zone of document.querySelectorAll('.zone[data-zone]')) {
+      layout[zone.dataset.zone] = [...zone.querySelectorAll(':scope > [data-dock]')].map((panel) => panel.dataset.dock);
+    }
+    try { localStorage.setItem(DOCK_KEY, JSON.stringify(layout)); } catch { /* 忽略 */ }
+  }
+
+  function initDock() {
+    if (dockReady) return;
+    dockReady = true;
+
+    applyDockLayout(readDockLayout() ?? DEFAULT_DOCK);
+
+    let dragging = null;
+
+    document.addEventListener('pointerdown', (event) => {
+      const panel = event.target.closest('[data-dock]');
+      if (!panel) return;
+      const handle = event.target.closest('.panel-head, .panel-grip, .dialogue-grip');
+      if (!handle) return;
+      dragging = panel;
+      panel.classList.add('is-dragging');
+      event.preventDefault();
+    });
+
+    document.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      const zone = document.elementFromPoint(event.clientX, event.clientY)?.closest('.zone[data-zone]');
+      for (const item of document.querySelectorAll('.zone.dock-over')) item.classList.remove('dock-over');
+      if (zone && !zone.contains(dragging)) zone.classList.add('dock-over');
+    });
+
+    document.addEventListener('pointerup', (event) => {
+      if (!dragging) return;
+      const zone = document.elementFromPoint(event.clientX, event.clientY)?.closest('.zone[data-zone]');
+      if (zone && !zone.contains(dragging)) {
+        zone.appendChild(dragging);
+        saveDockLayout();
+      }
+      dragging.classList.remove('is-dragging');
+      dragging = null;
+      for (const item of document.querySelectorAll('.zone.dock-over')) item.classList.remove('dock-over');
+    });
+
+    const reset = document.getElementById('btnDockReset');
+    if (reset) {
+      reset.addEventListener('click', () => {
+        applyDockLayout(DEFAULT_DOCK);
+        saveDockLayout();
+      });
+    }
+  }
+
   function bind() {
 
     document.querySelectorAll('.tab').forEach((tab) => {
@@ -1184,6 +1273,8 @@
     $('intentInput').addEventListener('keydown', (event) => {
       if (event.key === 'Enter') sendIntent();
     });
+
+    initDock();
 
     $('codexCorner').addEventListener('click', openCodex);
     $('codexClose').addEventListener('click', closeCodex);

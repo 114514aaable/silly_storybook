@@ -57,8 +57,8 @@
         <button type="button" class="activity-exit" id="activityExit">离开</button>
       </div>
 
-    <aside class="sidebar">
-      <section class="panel status">
+    <aside class="sidebar zone" data-zone="left">
+      <section class="panel status" data-dock="status">
         <header class="panel-head"><h2>状态</h2><span class="panel-hint" id="sceneTag"></span></header>
         <div class="status-body">
           <div class="time-block">
@@ -72,7 +72,7 @@
         </div>
       </section>
 
-      <section class="panel panels">
+      <section class="panel panels" data-dock="info">
         <header class="panel-head"><h2>游戏内选项</h2></header>
         <nav class="tabs" id="tabs">
           <button type="button" class="tab is-active" data-panel="flags">属性</button>
@@ -84,8 +84,9 @@
       </section>
     </aside>
 
-    <main class="viewport">
-      <div class="scene" id="scene">
+    <main class="viewport zone" data-zone="center">
+      <div class="scene" id="scene" data-dock="scene">
+        <div class="panel-grip" title="拖动换区">⠿</div>
         <div class="scene-watermark" id="sceneWatermark"></div>
         <div class="scene-top">
           <span class="scene-kind" id="sceneKind">酒馆</span>
@@ -97,18 +98,20 @@
         <div class="ambient" id="ambient"></div>
         <div class="exits" id="exits"></div>
       </div>
-      <div class="dialogue" id="dialogue">
+      <div class="dialogue" id="dialogue" data-dock="log">
         <div class="dialogue-inner" id="dialogueInner"></div>
       </div>
     </main>
 
-    <section class="bag panel" id="bagPanel">
+    <div class="zone" data-zone="bottom" id="zoneBottom">
+      <section class="bag panel" id="bagPanel" data-dock="bag">
       <header class="panel-head"><h2>物品栏</h2><span class="panel-hint" id="bagHint"></span></header>
       <div class="slots" id="slots"></div>
-    </section>
+      </section>
+    </div>
 
-    <section class="rail">
-      <div class="panel choices">
+    <section class="rail zone" data-zone="right">
+      <div class="panel choices" data-dock="choices">
         <header class="panel-head">
           <h2>选项</h2>
           <button type="button" class="wait-pill" id="btnWait" title="什么也不做，让时间过去一拍（快捷键 0）">等一拍 · 0</button>
@@ -124,7 +127,7 @@
           <button type="button" id="intentSend">说</button>
         </div>
       </div>
-      <div class="panel settings">
+      <div class="panel settings" data-dock="settings">
         <header class="panel-head"><h2>设置</h2></header>
         <div class="settings-body">
           <label class="field"><span>存档名</span><input id="saveName" type="text" placeholder="留空自动命名" autocomplete="off" spellcheck="false"></label>
@@ -133,6 +136,7 @@
             <button type="button" id="btnLoad">读档</button>
             <button type="button" id="btnSaves">列表</button>
                 <button type="button" id="btnMenuBack">菜单</button>
+            <button type="button" id="btnDockReset">布局</button>
           </div>
           <div class="save-list" id="saveList"></div>
         </div>
