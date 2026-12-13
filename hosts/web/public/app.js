@@ -1120,15 +1120,17 @@
 
   // ------------------------------------------------------------ 浮动窗口（MDI）
 
-  const WIN_KEY = 'storybook.windows.v2';
+  const WIN_KEY = 'storybook.windows.v3';
   let winCore = null;
   let wins = null;
   let winReady = false;
   let winDrag = null;
 
   function screenSize() {
-    const rect = $('gameScreen').getBoundingClientRect();
-    return { w: Math.max(320, Math.round(rect.width)), h: Math.max(240, Math.round(rect.height)) };
+    // 游戏界面可能还没显示，量固定画布（1440×900），不要量隐藏元素
+    const rect = document.querySelector('.app').getBoundingClientRect();
+    const w = Math.round(rect.width / (rect.width / 1440 || 1));
+    return { w: 1440, h: 900 };
   }
 
   function loadWins() {
