@@ -1201,6 +1201,7 @@
   }
 
   function renderLayout() {
+    if (!layoutCore || !layout) return;
     renderTabs();
     renderPanels();
   }
@@ -1274,7 +1275,13 @@
     if (dockReady) return;
     dockReady = true;
 
-    layoutCore = await import('./layout-core.mjs');
+    try {
+      layoutCore = await import('./layout-core.mjs');
+    } catch (error) {
+      dockReady = false;
+      toast('布局模块没加载：' + error.message);
+      return;
+    }
     layout = layoutCore.normalizeLayout(loadLayout());
 
     let button = document.getElementById('btnPanelManager');
