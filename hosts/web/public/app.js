@@ -1118,128 +1118,191 @@
   // ------------------------------------------------------------ 绑定
 
 
-  // ------------------------------------------------------------ 停靠区
+  // ------------------------------------------------------------ 停靠区（标签页 + 面板管理器）
 
-  const DOCK_KEY = 'storybook.dock.v1';
-  const DEFAULT_DOCK = {
-    left: ['status', 'info'],
-    center: ['scene', 'log'],
-    right: ['choices', 'settings'],
-    bottom: ['bag'],
-  };
-
+  const LAYOUT_KEY = 'storybook.layout.v2';
+  let layoutCore = null;
+  let layout = null;
   let dockReady = false;
 
-  function readDockLayout() {
+  function loadLayout() {
     try {
-      const raw = localStorage.getItem(DOCK_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === 'object' ? parsed : null;
+      const raw = localStorage.getItem(LAYOUT_KEY);
+      return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
     }
   }
 
-  function applyDockLayout(layout) {
-    for (const [zoneName, ids] of Object.entries(layout)) {
-      const zone = document.querySelector('.zone[data-zone="' + zoneName + '"]');
-      if (!zone) continue;
-      for (const id of ids) {
-        const panel = document.querySelector('[data-dock="' + id + '"]');
-        if (panel && !zone.contains(panel)) zone.appendChild(panel);
+  function persistLayout() {
+    try {
+      localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
+    } catch {
+      // 忽略存储失败
+    }
+  }
+
+  function panelEl(id) {
+    return document.querySelector('[data-dock="' + id + '"]');
+  }
+
+  function zoneEl(zone) {
+    return document.querySelector('.zone[data-zone="' + zone + '"]');
+  }
+
+  const ZONE_LABEL = { left: '左', center: '中', right: '右', bottom: '下' };
+
+  function renderTabs() {
+    for (const zone of layoutCore.ZONES) {
+      const host = zoneEl(zone);
+      if (!host) continue;
+
+      let bar = host.querySelector(':scope > .zone-tabs');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.className = 'zone-tabs';
+        host.prepend(bar);
+      }
+      bar.innerHTML = '';
+
+      for (const id of layout.zones[zone]) {
+        const meta = layoutCore.PANELS.find((panel) => panel.id === id);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'zone-tab' + (layout.active[zone] === id ? ' is-active' : '');
+        button.textContent = meta ? meta.title : id;
+        button.addEventListener('click', () => {
+          layout = layoutCore.setActive(layout, zone, id);
+          persistLayout();
+          renderLayout();
+        });
+        bar.appendChild(button);
       }
     }
   }
 
-  function saveDockLayout() {
-    const layout = {};
-    for (const zone of document.querySelectorAll('.zone[data-zone]')) {
-      layout[zone.dataset.zone] = [...zone.querySelectorAll(':scope > [data-dock]')].map((panel) => panel.dataset.dock);
+  function renderPanels() {
+    for (const id of layoutCore.PANEL_IDS) {
+      const el = panelEl(id);
+      if (!el) continue;
+      el.classList.remove('is-active');
     }
-    try { localStorage.setItem(DOCK_KEY, JSON.stringify(layout)); } catch { /* 忽略 */ }
+
+    for (const zone of layoutCore.ZONES) {
+      const host = zoneEl(zone);
+      if (!host) continue;
+      for (const id of layout.zones[zone]) {
+        const el = panelEl(id);
+        if (!el) continue;
+        if (!host.contains(el)) host.appendChild(el);
+        if (layout.active[zone] === id) el.classList.add('is-active');
+      }
+    }
   }
 
-  let dockMenu = null;
-
-  function closeDockMenu() {
-    if (dockMenu) {
-      dockMenu.remove();
-      dockMenu = null;
-    }
+  function renderLayout() {
+    renderTabs();
+    renderPanels();
   }
 
-  function openDockMenu(panel, anchor) {
-    closeDockMenu();
+  function closePanelManager() {
+    document.querySelectorAll('.panel-manager').forEach((node) => node.remove());
+  }
 
-    const menu = document.createElement('div');
-    menu.className = 'dock-menu';
-    menu.addEventListener('click', (event) => event.stopPropagation());
+  function openPanelManager() {
+    closePanelManager();
 
-    const zones = [['left', '左'], ['center', '中'], ['right', '右'], ['bottom', '下']];
-    for (const [zone, label] of zones) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = '移到' + label;
-      button.addEventListener('click', () => {
-        const target = document.querySelector('.zone[data-zone="' + zone + '"]');
-        if (target && !target.contains(panel)) {
-          target.appendChild(panel);
-          saveDockLayout();
-        }
-        closeDockMenu();
+    const drawer = document.createElement('div');
+    drawer.className = 'panel-manager';
+    drawer.addEventListener('click', (event) => event.stopPropagation());
+
+    const title = document.createElement('div');
+    title.className = 'pm-title';
+    title.textContent = '面板';
+    drawer.appendChild(title);
+
+    for (const panel of layoutCore.PANELS) {
+      const row = document.createElement('div');
+      row.className = 'pm-row';
+
+      const name = document.createElement('span');
+      name.className = 'pm-name';
+      name.textContent = panel.title;
+      row.appendChild(name);
+
+      const zone = layoutCore.zoneOf(layout, panel.id);
+      for (const item of layoutCore.ZONES) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'pm-zone' + (zone === item ? ' is-active' : '');
+        button.textContent = ZONE_LABEL[item];
+        button.addEventListener('click', () => {
+          layout = layoutCore.movePanel(layout, panel.id, item);
+          persistLayout();
+          renderLayout();
+          openPanelManager();
+        });
+        row.appendChild(button);
+      }
+
+      const hidden = layout.hidden.includes(panel.id);
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'pm-hide';
+      toggle.textContent = hidden ? '显示' : '隐藏';
+      toggle.addEventListener('click', () => {
+        layout = hidden ? layoutCore.showPanel(layout, panel.id) : layoutCore.hidePanel(layout, panel.id);
+        persistLayout();
+        renderLayout();
+        openPanelManager();
       });
-      menu.appendChild(button);
+      row.appendChild(toggle);
+
+      drawer.appendChild(row);
     }
 
-    const collapse = document.createElement('button');
-    collapse.type = 'button';
-    collapse.textContent = panel.classList.contains('is-collapsed') ? '展开' : '折叠';
-    collapse.addEventListener('click', () => {
-      panel.classList.toggle('is-collapsed');
-      closeDockMenu();
-    });
-    menu.appendChild(collapse);
+    document.body.appendChild(drawer);
 
-    document.body.appendChild(menu);
-
-    const rect = anchor.getBoundingClientRect();
-    menu.style.left = Math.max(8, Math.min(window.innerWidth - 150, rect.left - 60)) + 'px';
-    menu.style.top = (rect.bottom + 6) + 'px';
-    dockMenu = menu;
+    const rect = document.getElementById('btnPanelManager')?.getBoundingClientRect();
+    if (rect) {
+      drawer.style.left = Math.max(8, Math.min(window.innerWidth - 260, rect.left - 200)) + 'px';
+      drawer.style.top = rect.bottom + 8 + 'px';
+    }
   }
 
-  function initDock() {
+  async function initDock() {
     if (dockReady) return;
     dockReady = true;
 
-    applyDockLayout(readDockLayout() ?? DEFAULT_DOCK);
+    layoutCore = await import('./layout-core.mjs');
+    layout = layoutCore.normalizeLayout(loadLayout());
 
-    for (const panel of document.querySelectorAll('[data-dock]')) {
-      if (panel.querySelector(':scope > .dock-btn')) continue;
-
-      const button = document.createElement('button');
+    let button = document.getElementById('btnPanelManager');
+    if (!button) {
+      button = document.createElement('button');
       button.type = 'button';
-      button.className = 'dock-btn';
-      button.title = '布局';
-      button.textContent = '⋯';
-      button.addEventListener('click', (event) => {
-        event.stopPropagation();
-        openDockMenu(panel, button);
-      });
-
-      panel.appendChild(button);
+      button.id = 'btnPanelManager';
+      button.className = 'panel-manager-btn';
+      button.textContent = '面板';
+      document.body.appendChild(button);
     }
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      openPanelManager();
+    });
 
-    document.addEventListener('click', closeDockMenu);
+    document.addEventListener('click', closePanelManager);
 
     const reset = document.getElementById('btnDockReset');
     if (reset) {
       reset.addEventListener('click', () => {
-        applyDockLayout(DEFAULT_DOCK);
-        saveDockLayout();
+        layout = layoutCore.defaultLayout();
+        persistLayout();
+        renderLayout();
       });
     }
+
+    renderLayout();
   }
 
   function bind() {
@@ -1310,7 +1373,7 @@
       if (event.key === 'Enter') sendIntent();
     });
 
-    initDock();
+    initDock().catch(() => {});
 
     $('codexCorner').addEventListener('click', openCodex);
     $('codexClose').addEventListener('click', closeCodex);
