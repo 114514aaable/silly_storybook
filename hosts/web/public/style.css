@@ -1261,3 +1261,47 @@ body.reduce-motion * { transition: none !important; animation: none !important; 
 }
 .viewport.zone .scene { flex: 1 1 auto; min-height: 220px; }
 .viewport.zone .dialogue { flex: 0 0 auto; }
+/* ---------------------------------------------------------------- 面板控制标记 */
+
+[data-dock] { position: relative; }
+.dock-btn {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 5;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--ink-faint);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.dock-btn:hover { color: var(--ink); border-color: var(--accent); }
+
+.dock-menu {
+  position: fixed;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  min-width: 120px;
+  padding: 4px;
+  background: #11171f;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.dock-menu button {
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  color: var(--ink-dim);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.dock-menu button:hover { background: rgba(127, 179, 213, 0.12); color: var(--ink); }
+
+[data-dock].is-collapsed > *:not(.dock-btn):not(.panel-head) { display: none; }
+[data-dock].is-collapsed { min-height: 0; flex: 0 0 auto; }

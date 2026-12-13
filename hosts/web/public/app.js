@@ -1160,42 +1160,78 @@
     try { localStorage.setItem(DOCK_KEY, JSON.stringify(layout)); } catch { /* 忽略 */ }
   }
 
+  let dockMenu = null;
+
+  function closeDockMenu() {
+    if (dockMenu) {
+      dockMenu.remove();
+      dockMenu = null;
+    }
+  }
+
+  function openDockMenu(panel, anchor) {
+    closeDockMenu();
+
+    const menu = document.createElement('div');
+    menu.className = 'dock-menu';
+    menu.addEventListener('click', (event) => event.stopPropagation());
+
+    const zones = [['left', '左'], ['center', '中'], ['right', '右'], ['bottom', '下']];
+    for (const [zone, label] of zones) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = '移到' + label;
+      button.addEventListener('click', () => {
+        const target = document.querySelector('.zone[data-zone="' + zone + '"]');
+        if (target && !target.contains(panel)) {
+          target.appendChild(panel);
+          saveDockLayout();
+        }
+        closeDockMenu();
+      });
+      menu.appendChild(button);
+    }
+
+    const collapse = document.createElement('button');
+    collapse.type = 'button';
+    collapse.textContent = panel.classList.contains('is-collapsed') ? '展开' : '折叠';
+    collapse.addEventListener('click', () => {
+      panel.classList.toggle('is-collapsed');
+      closeDockMenu();
+    });
+    menu.appendChild(collapse);
+
+    document.body.appendChild(menu);
+
+    const rect = anchor.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(window.innerWidth - 150, rect.left - 60)) + 'px';
+    menu.style.top = (rect.bottom + 6) + 'px';
+    dockMenu = menu;
+  }
+
   function initDock() {
     if (dockReady) return;
     dockReady = true;
 
     applyDockLayout(readDockLayout() ?? DEFAULT_DOCK);
 
-    let dragging = null;
+    for (const panel of document.querySelectorAll('[data-dock]')) {
+      if (panel.querySelector(':scope > .dock-btn')) continue;
 
-    document.addEventListener('pointerdown', (event) => {
-      const panel = event.target.closest('[data-dock]');
-      if (!panel) return;
-      const handle = event.target.closest('.panel-head, .panel-grip, .dialogue-grip');
-      if (!handle) return;
-      dragging = panel;
-      panel.classList.add('is-dragging');
-      event.preventDefault();
-    });
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'dock-btn';
+      button.title = '布局';
+      button.textContent = '⋯';
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        openDockMenu(panel, button);
+      });
 
-    document.addEventListener('pointermove', (event) => {
-      if (!dragging) return;
-      const zone = document.elementFromPoint(event.clientX, event.clientY)?.closest('.zone[data-zone]');
-      for (const item of document.querySelectorAll('.zone.dock-over')) item.classList.remove('dock-over');
-      if (zone && !zone.contains(dragging)) zone.classList.add('dock-over');
-    });
+      panel.appendChild(button);
+    }
 
-    document.addEventListener('pointerup', (event) => {
-      if (!dragging) return;
-      const zone = document.elementFromPoint(event.clientX, event.clientY)?.closest('.zone[data-zone]');
-      if (zone && !zone.contains(dragging)) {
-        zone.appendChild(dragging);
-        saveDockLayout();
-      }
-      dragging.classList.remove('is-dragging');
-      dragging = null;
-      for (const item of document.querySelectorAll('.zone.dock-over')) item.classList.remove('dock-over');
-    });
+    document.addEventListener('click', closeDockMenu);
 
     const reset = document.getElementById('btnDockReset');
     if (reset) {
