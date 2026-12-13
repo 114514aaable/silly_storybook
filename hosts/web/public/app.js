@@ -1120,7 +1120,7 @@
 
   // ------------------------------------------------------------ 浮动窗口（MDI）
 
-  const WIN_KEY = 'storybook.windows.v1';
+  const WIN_KEY = 'storybook.windows.v2';
   let winCore = null;
   let wins = null;
   let winReady = false;

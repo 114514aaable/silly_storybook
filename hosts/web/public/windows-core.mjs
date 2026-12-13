@@ -74,6 +74,7 @@ export function normalizeWindows(raw, size = { w: 1200, h: 760 }) {
   const base = defaultWindows(size);
   const state = cloneWindows(base);
   if (!raw || typeof raw !== 'object' || !raw.windows) return state;
+  if (raw.version !== WINDOW_VERSION) return state;
 
   for (const id of WINDOW_IDS) {
     const source = raw.windows[id];

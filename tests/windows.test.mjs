@@ -23,6 +23,7 @@ test('默认窗口：场景铺底，其他窗口在屏幕内', () => {
 
 test('normalize：删掉未知窗口、夹住过小尺寸', () => {
   const state = normalizeWindows({
+    version: 1,
     z: 20,
     windows: {
       status: { x: -999, y: 20, w: 10, h: 10, min: true, vis: false },
@@ -63,4 +64,10 @@ test('toggle：最小化与显示可来回切换', () => {
   assert.equal(state.windows.bag.vis, false);
   state = toggleVis(state, 'bag');
   assert.equal(state.windows.bag.vis, true);
+});
+
+test('normalize：版本不匹配时丢弃旧坐标', () => {
+  const state = normalizeWindows({ version: 0, windows: { status: { x: 1, y: 2, w: 300, h: 300 } } }, SIZE);
+  assert.equal(state.windows.status.x, 10);
+  assert.equal(state.windows.status.y, 10);
 });
