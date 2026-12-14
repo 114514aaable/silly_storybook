@@ -1212,25 +1212,34 @@
   function ensureChrome(el, id) {
     const icon = winCore.WINDOW_ICONS?.[id] ?? '▫';
     let bar = el.querySelector(':scope > .win-bar');
+
     if (!bar) {
       const head = el.querySelector(':scope > .panel-head');
+      bar = document.createElement('div');
+      bar.className = 'win-bar';
+
+      const mark = document.createElement('span');
+      mark.className = 'win-icon';
+      mark.textContent = icon;
+      bar.appendChild(mark);
+
+      const title = document.createElement('span');
+      title.className = 'win-title';
+      title.textContent = winCore.WINDOW_TITLES[id];
+      bar.appendChild(title);
+
       if (head) {
-        bar = head;
-        bar.classList.add('win-bar');
-        if (!bar.querySelector('.win-icon')) {
-          const mark = document.createElement('span');
-          mark.className = 'win-icon';
-          mark.textContent = icon;
-          bar.prepend(mark);
+        const extra = document.createElement('span');
+        extra.className = 'win-extra';
+        for (const child of [...head.children]) {
+          if (child.tagName === 'H2') continue;
+          extra.appendChild(child);
         }
-      } else {
-        bar = document.createElement('div');
-        bar.className = 'win-bar';
-        const title = document.createElement('span');
-        title.textContent = icon + ' ' + winCore.WINDOW_TITLES[id];
-        bar.appendChild(title);
-        el.prepend(bar);
+        bar.appendChild(extra);
+        head.style.display = 'none';
       }
+
+      el.prepend(bar);
     }
 
     if (!bar.querySelector('.win-actions')) {
@@ -1269,7 +1278,6 @@
 
         const onMove = (moveEvent) => {
           wins = winCore.resizeWindow(wins, id, origin.w + moveEvent.clientX - startX, origin.h + moveEvent.clientY - startY);
-          wins = winCore.clampWindows(wins, screenSize());
           applyWindows();
         };
         const onUp = () => {
@@ -1286,12 +1294,10 @@
     return bar;
   }
 
-  let activeDragCleanup = null;
-
   function bindDrag(el, id, bar) {
     bar.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
-      if (event.target.closest('.win-btn')) return;
+      if (event.target.closest('.win-btn, button, input, select, a')) return;
 
       event.preventDefault();
       if (activeDragCleanup) activeDragCleanup();

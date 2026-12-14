@@ -1448,3 +1448,16 @@ body.alt-select .panel-head, body.alt-select .panel-head * { user-select: none !
   overflow: auto;
   padding: 10px 14px;
 }
+
+/* 统一标题栏：图标 + 标题 + 原面板头里的额外控件 + 最小化 */
+.win-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 8px 4px 12px;
+}
+.win-title { font-size: 13px; letter-spacing: 0.14em; color: var(--ink-dim); }
+.win-extra { display: flex; align-items: center; gap: 6px; margin-left: 10px; }
+.win-extra .panel-hint { font-size: 11px; }
+.win-actions { margin-left: auto; }
