@@ -1294,8 +1294,24 @@
     return bar;
   }
 
+  function debugDrag(text) {
+    let node = document.getElementById('dragDebug');
+    if (!node) {
+      node = document.createElement('div');
+      node.id = 'dragDebug';
+      node.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;font:11px monospace;color:#ffd479;background:rgba(0,0,0,.75);padding:4px 8px;white-space:pre;max-width:60vw;';
+      document.body.appendChild(node);
+    }
+    node.textContent = text;
+  }
+
   function installWindowDrag() {
     document.addEventListener('pointerdown', (event) => {
+      const target = event.target;
+      const chain = [];
+      let node = target;
+      while (node && chain.length < 8) { if (node.dataset && node.dataset.dock) chain.push(node.dataset.dock); node = node.parentElement; }
+      debugDrag('down target=' + (target.className || target.tagName) + ' win=' + (target.closest('[data-dock]')?.dataset.dock ?? '-') + ' chain=' + chain.join('>'));
       if (event.button !== 0) return;
 
       const bar = event.target.closest('.win-bar');
@@ -1706,32 +1722,6 @@
     });
 
     $('btnWait').addEventListener('click', () => sendCommand({ kind: 'wait' }));
-
-    // 日志框：按住标题条可以拖动位置
-    const logBox = $('dialogue');
-    if (logBox) {
-      logBox.addEventListener('pointerdown', (event) => {
-        if (event.offsetY > 28) return;
-        const rect = logBox.getBoundingClientRect();
-        const dx = event.clientX - rect.left;
-        const dy = event.clientY - rect.top;
-        logBox.style.transform = 'none';
-        logBox.style.left = rect.left + 'px';
-        logBox.style.top = rect.top + 'px';
-        logBox.style.bottom = 'auto';
-
-        const move = (moveEvent) => {
-          logBox.style.left = (moveEvent.clientX - dx) + 'px';
-          logBox.style.top = (moveEvent.clientY - dy) + 'px';
-        };
-        const up = () => {
-          document.removeEventListener('pointermove', move);
-          document.removeEventListener('pointerup', up);
-        };
-        document.addEventListener('pointermove', move);
-        document.addEventListener('pointerup', up);
-      });
-    }
 
     $('activityExit').addEventListener('click', () => sendCommand({ kind: 'activity.exit' }));
 
