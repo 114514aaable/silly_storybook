@@ -1,6 +1,6 @@
 import { builtinWindows } from './window-registry.mjs';
 
-const REGISTRY = builtinWindows();
+export const REGISTRY = builtinWindows();
 
 export const WORLD = { w: 4200, h: 3000 };
 

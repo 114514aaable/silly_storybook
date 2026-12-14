@@ -24,6 +24,7 @@ export function defineWindow(def = {}) {
     defaultRect: Object.freeze({ ...rect }),
     defaultVisible: def.defaultVisible !== false,
     defaultMin: Boolean(def.defaultMin),
+    content: typeof def.content === 'string' && def.content ? def.content : def.id,
     z: Number.isFinite(def.z) ? def.z : 3,
   });
 }

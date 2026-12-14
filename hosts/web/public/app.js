@@ -1155,6 +1155,27 @@
     }
   }
 
+  const WINDOW_CONTENTS = {
+    codex: {
+      mount(el) {
+        const overlay = document.getElementById('codexOverlay');
+        if (overlay) {
+          overlay.hidden = false;
+          el.appendChild(overlay);
+        }
+      },
+    },
+  };
+
+  function mountWindowContent(el, id) {
+    const meta = winCore.REGISTRY?.get?.(id);
+    const key = meta?.content ?? id;
+    const hook = WINDOW_CONTENTS[key];
+    if (!hook || el.dataset.mounted === '1') return;
+    hook.mount?.(el, {});
+    el.dataset.mounted = '1';
+  }
+
   function winEl(id) {
     return document.querySelector('[data-dock="' + id + '"]');
   }
@@ -1405,6 +1426,54 @@
     return { w: window.innerWidth, h: window.innerHeight };
   }
 
+  const CAMERA_KEY = 'storybook.camera.v1';
+
+  function loadCameraConfig() {
+    try {
+      const raw = localStorage.getItem(CAMERA_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return {
+        speed: Number.isFinite(parsed.speed) ? Math.max(0.3, Math.min(3, parsed.speed)) : 1,
+        inertia: Number.isFinite(parsed.inertia) ? Math.max(0, Math.min(0.95, parsed.inertia)) : 0.55,
+      };
+    } catch {
+      return { speed: 1, inertia: 0.55 };
+    }
+  }
+
+  function saveCameraConfig(config) {
+    try { localStorage.setItem(CAMERA_KEY, JSON.stringify(config)); } catch { /* ignore */ }
+  }
+
+  function applyCameraInputs(config) {
+    const speed = document.getElementById('camSpeed');
+    const inertia = document.getElementById('camInertia');
+    if (speed) speed.value = String(config.speed);
+    if (inertia) inertia.value = String(config.inertia);
+    const speedText = document.getElementById('camSpeedValue');
+    const inertiaText = document.getElementById('camInertiaValue');
+    if (speedText) speedText.textContent = config.speed.toFixed(1) + '×';
+    if (inertiaText) inertiaText.textContent = Math.round(config.inertia * 100) + '%';
+  }
+
+  function bindCameraSettings(getConfig, setConfig) {
+    const speed = document.getElementById('camSpeed');
+    const inertia = document.getElementById('camInertia');
+    if (!speed || !inertia) return;
+    speed.addEventListener('input', () => {
+      const next = { ...getConfig(), speed: Number(speed.value) };
+      setConfig(next);
+      saveCameraConfig(next);
+      applyCameraInputs(next);
+    });
+    inertia.addEventListener('input', () => {
+      const next = { ...getConfig(), inertia: Number(inertia.value) };
+      setConfig(next);
+      saveCameraConfig(next);
+      applyCameraInputs(next);
+    });
+  }
+
   async function initDock() {
     if (winReady) return;
     winReady = true;
@@ -1458,6 +1527,7 @@
     for (const id of winCore.WINDOW_IDS) {
       const el = winEl(id);
       if (!el) continue;
+      mountWindowContent(el, id);
       const bar = ensureChrome(el, id);
       bindDrag(el, id, bar);
       if (id !== 'scene') {
@@ -1468,32 +1538,90 @@
       }
     }
 
-    // 方向键 / WASD 平移
+    // 镜头设置（可在设置里调）
+    const cameraConfig = loadCameraConfig();
+    applyCameraInputs(cameraConfig);
+
+    // 方向键 / WASD：带加速度与惯性
+    const held = new Set();
+    let velocity = { x: 0, y: 0 };
+    let raf = 0;
+    let lastTime = 0;
+
+    const dirOf = () => {
+      let x = 0;
+      let y = 0;
+      if (held.has('a') || held.has('arrowleft')) x += 1;
+      if (held.has('d') || held.has('arrowright')) x -= 1;
+      if (held.has('w') || held.has('arrowup')) y += 1;
+      if (held.has('s') || held.has('arrowdown')) y -= 1;
+      return { x, y };
+    };
+
+    const stepCamera = (time) => {
+      if (!lastTime) lastTime = time;
+      const dt = Math.min(0.05, (time - lastTime) / 1000);
+      lastTime = time;
+
+      const dir = dirOf();
+      const maxSpeed = 1500 * cameraConfig.speed;
+      const friction = 8 - 7 * cameraConfig.inertia;
+
+      for (const axis of ['x', 'y']) {
+        const target = dir[axis] * maxSpeed;
+        if (dir[axis] !== 0) {
+          velocity[axis] += (target - velocity[axis]) * Math.min(1, 12 * dt);
+        } else {
+          velocity[axis] *= Math.exp(-friction * dt);
+        }
+      }
+
+      if (Math.abs(velocity.x) > 1 || Math.abs(velocity.y) > 1) {
+        wins.camera.x += velocity.x * dt;
+        wins.camera.y += velocity.y * dt;
+        wins.camera = winCore.clampCamera(wins.camera);
+        applyWindows();
+      } else {
+        velocity = { x: 0, y: 0 };
+      }
+
+      if (held.size > 0 || Math.abs(velocity.x) > 1 || Math.abs(velocity.y) > 1) {
+        raf = requestAnimationFrame(stepCamera);
+      } else {
+        raf = 0;
+        lastTime = 0;
+        saveWins();
+      }
+    };
+
+    const kick = () => {
+      if (!raf) {
+        lastTime = 0;
+        raf = requestAnimationFrame(stepCamera);
+      }
+    };
+
     window.addEventListener('keydown', (event) => {
-      if (event.target && /INPUT|TEXTAREA/.test(event.target.tagName)) return;
-      const step = 120;
-      const moves = {
-        ArrowLeft: [step, 0], a: [step, 0], A: [step, 0],
-        ArrowRight: [-step, 0], d: [-step, 0], D: [-step, 0],
-        ArrowUp: [0, step], w: [0, step], W: [0, step],
-        ArrowDown: [0, -step], s: [0, -step], S: [0, -step],
-      };
-      if (event.key === 'Home' || event.key === 'f' || event.key === 'F') {
+      if (event.target && /INPUT|TEXTAREA|SELECT/.test(event.target.tagName)) return;
+      const key = event.key.toLowerCase();
+      if (key === 'home' || key === 'f') {
         event.preventDefault();
         wins.camera = winCore.overviewCamera(wins, viewportSize());
         applyWindows();
         saveWins();
         return;
       }
-
-      const move = moves[event.key];
-      if (!move) return;
+      if (!['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) return;
       event.preventDefault();
-      const zoom = wins.camera.zoom || 1;
-      wins.camera = winCore.clampCamera({ ...wins.camera, x: wins.camera.x + move[0] / zoom, y: wins.camera.y + move[1] / zoom }, viewportSize());
-      applyWindows();
-      saveWins();
+      held.add(key);
+      kick();
     });
+
+    window.addEventListener('keyup', (event) => {
+      held.delete(event.key.toLowerCase());
+    });
+
+    window.addEventListener('blur', () => held.clear());
 
     // 滚轮缩放（以鼠标为中心）
     screen.addEventListener('wheel', (event) => {
@@ -1552,6 +1680,8 @@
     });
 
     document.addEventListener('click', closeWinManager);
+
+    bindCameraSettings(() => cameraConfig, (next) => Object.assign(cameraConfig, next));
 
     applyWindows();
   }
