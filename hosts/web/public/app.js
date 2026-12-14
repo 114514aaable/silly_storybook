@@ -1120,7 +1120,7 @@
 
   // ------------------------------------------------------------ 浮动窗口（MDI）
 
-  const WIN_KEY = 'storybook.windows.v3';
+  const WIN_KEY = 'storybook.windows.v4';
   let winCore = null;
   let wins = null;
   let winReady = false;
@@ -1168,6 +1168,7 @@
       el.style.display = win.vis ? 'flex' : 'none';
       el.classList.toggle('is-min', win.min);
     }
+    if (typeof applyDeskTransform === 'function') applyDeskTransform();
   }
 
   function ensureChrome(el, id) {
@@ -1267,56 +1268,26 @@
       applyWindows();
 
       const appRect = document.querySelector('.app').getBoundingClientRect();
-      const scale = (appRect.width / 1440) || 1;
-      const designX = (event.clientX - appRect.left) / scale;
-      const designY = (event.clientY - appRect.top) / scale;
+      const scale = ((appRect.width / 1440) || 1) * (wins.zoom || 1);
       const origin = { x: wins.windows[id].x, y: wins.windows[id].y };
-
-      const slots = winCore.layoutSlots({ w: 1440, h: 900 });
-      let target = null;
-
-      clearSlotGuides();
-      for (const slot of slots) {
-        const guide = document.createElement('div');
-        guide.className = 'slot-guide';
-        guide.dataset.slot = slot.id;
-        guide.style.left = slot.rect.x + 'px';
-        guide.style.top = slot.rect.y + 'px';
-        guide.style.width = slot.rect.w + 'px';
-        guide.style.height = slot.rect.h + 'px';
-        guide.style.zIndex = '40';
-        $('gameScreen').appendChild(guide);
-      }
+      const startX = event.clientX;
+      const startY = event.clientY;
 
       winDrag = id;
       document.body.classList.add('is-dragging');
 
       const onMove = (moveEvent) => {
         if (!winDrag) return;
-
-        const mx = (moveEvent.clientX - appRect.left) / scale - designX;
-        const my = (moveEvent.clientY - appRect.top) / scale - designY;
-        wins = winCore.moveWindow(wins, id, origin.x + mx, origin.y + my);
+        const dx = (moveEvent.clientX - startX) / scale;
+        const dy = (moveEvent.clientY - startY) / scale;
+        wins = winCore.moveWindow(wins, id, origin.x + dx, origin.y + dy);
+        wins = winCore.clampWindows(wins, winCore.DESK);
         applyWindows();
-
-        const win = wins.windows[id];
-        target = winCore.findSlot(slots, { x: win.x, y: win.y, w: win.w, h: win.h });
-
-        for (const guide of document.querySelectorAll('.slot-guide')) {
-          guide.classList.toggle('is-target', Boolean(target) && guide.dataset.slot === target.id);
-        }
       };
 
       const onUp = () => {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
-
-        if (target) {
-          wins = winCore.placeWindow(wins, id, target.rect);
-          applyWindows();
-        }
-
-        clearSlotGuides();
         winDrag = null;
         document.body.classList.remove('is-dragging');
         saveWins();
@@ -1402,6 +1373,31 @@
     }
   }
 
+  function clampPan(pan) {
+    const appRect = document.querySelector('.app').getBoundingClientRect();
+    const scale = (appRect.width / 1440) || 1;
+    const viewW = appRect.width / scale;
+    const viewH = appRect.height / scale;
+    const zoom = wins.zoom || 1;
+    const deskW = winCore.DESK.w * zoom;
+    const deskH = winCore.DESK.h * zoom;
+
+    const minX = Math.min(0, viewW - deskW);
+    const minY = Math.min(0, viewH - deskH);
+
+    return {
+      x: Math.min(0, Math.max(minX, pan.x)),
+      y: Math.min(0, Math.max(minY, pan.y)),
+    };
+  }
+
+  function applyDeskTransform() {
+    const desk = $('desk');
+    if (!desk) return;
+    const zoom = wins.zoom || 1;
+    desk.style.transform = 'translate(' + wins.pan.x + 'px,' + wins.pan.y + 'px) scale(' + zoom + ')';
+  }
+
   async function initDock() {
     if (winReady) return;
     winReady = true;
@@ -1414,7 +1410,6 @@
       return;
     }
 
-    // 把面板从网格区里搬到游戏屏幕，去掉区容器
     const screen = $('gameScreen');
     for (const zone of [...document.querySelectorAll('.zone[data-zone]')]) {
       for (const panel of [...zone.querySelectorAll(':scope > [data-dock]')]) {
@@ -1423,19 +1418,81 @@
       zone.remove();
     }
 
-    wins = winCore.normalizeWindows(loadWins(), screenSize());
+    // 桌面：比视口大，整体可平移
+    let desk = $('desk');
+    if (!desk) {
+      desk = document.createElement('div');
+      desk.id = 'desk';
+      desk.className = 'desk';
+      screen.appendChild(desk);
+    }
+    desk.style.width = winCore.DESK.w + 'px';
+    desk.style.height = winCore.DESK.h + 'px';
+
+    const panels = [...screen.querySelectorAll(':scope > [data-dock]')];
+    for (const panel of panels) desk.appendChild(panel);
+
+    wins = winCore.normalizeWindows(loadWins(), winCore.DESK);
+    wins.pan = clampPan(wins.pan);
 
     for (const id of winCore.WINDOW_IDS) {
       const el = winEl(id);
       if (!el) continue;
-      const bar = ensureChrome(el, id);
-      bindDrag(el, id, bar);
-      el.addEventListener('pointerdown', () => {
-        if (id === 'scene') return; // 场景不抢焦点，避免一点就盖住全部
-        wins = winCore.raiseWindow(wins, id);
-        applyWindows();
-      });
+      if (id !== 'scene') {
+        const bar = ensureChrome(el, id);
+        bindDrag(el, id, bar);
+        el.addEventListener('pointerdown', () => {
+          wins = winCore.raiseWindow(wins, id);
+          applyWindows();
+        });
+      } else {
+        const bar = ensureChrome(el, id);
+        bindDrag(el, id, bar);
+      }
     }
+
+    // 拖空白平移桌面
+    let panDrag = null;
+    desk.addEventListener('pointerdown', (event) => {
+      if (event.target !== desk) return;
+      event.preventDefault();
+      panDrag = {
+        startX: event.clientX,
+        startY: event.clientY,
+        origin: { ...wins.pan },
+      };
+      document.body.classList.add('is-panning');
+    });
+
+    window.addEventListener('pointermove', (event) => {
+      if (!panDrag) return;
+      const appRect = document.querySelector('.app').getBoundingClientRect();
+      const scale = (appRect.width / 1440) || 1;
+      wins.pan = clampPan({
+        x: panDrag.origin.x + (event.clientX - panDrag.startX) / scale,
+        y: panDrag.origin.y + (event.clientY - panDrag.startY) / scale,
+      });
+      applyDeskTransform();
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (!panDrag) return;
+      panDrag = null;
+      document.body.classList.remove('is-panning');
+      saveWins();
+    });
+
+    window.addEventListener('keydown', (event) => {
+      const step = 90;
+      const moves = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+      if (!moves[event.key]) return;
+      if (event.target && /INPUT|TEXTAREA/.test(event.target.tagName)) return;
+      event.preventDefault();
+      const [dx, dy] = moves[event.key];
+      wins.pan = clampPan({ x: wins.pan.x + dx, y: wins.pan.y + dy });
+      applyDeskTransform();
+      saveWins();
+    });
 
     let button = document.getElementById('btnPanelManager');
     if (!button) {
@@ -1443,7 +1500,6 @@
       button.type = 'button';
       button.id = 'btnPanelManager';
       button.className = 'panel-manager-btn';
-      button.textContent = '窗口';
       document.body.appendChild(button);
     }
     button.textContent = '窗口';
@@ -1455,7 +1511,7 @@
     document.addEventListener('click', closeWinManager);
 
     applyWindows();
-
+    applyDeskTransform();
   }
 
   function bind() {

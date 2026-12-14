@@ -19,43 +19,32 @@ export const WINDOW_TITLES = {
   settings: '设置',
 };
 
-export const WINDOW_VERSION = 1;
+export const WINDOW_VERSION = 2;
 
-/** 默认摆位：沿用原网格（左栏 / 中区 / 右栏 / 底部），互不重叠。 */
-export function defaultWindows(size = { w: 1200, h: 760 }) {
-  const { w, h } = size;
-  const gap = 10;
-  const leftW = Math.min(300, Math.round(w * 0.24));
-  const rightW = Math.max(320, Math.min(520, Math.round(w * 0.34)));
-  const viewW = Math.max(240, w - leftW - rightW - gap * 3);
+export const DESK = { w: 2200, h: 1400 };
 
-  const statusH = Math.max(180, Math.round((h - gap * 3) * 0.48));
-  const infoY = gap + statusH + gap;
-  const infoH = Math.max(120, h - infoY - gap);
-
-  const choicesH = Math.max(220, Math.round((h - gap * 3) * 0.62));
-  const settingsY = gap + choicesH + gap;
-  const settingsH = Math.max(90, h - settingsY - gap);
-
-  const bagH = Math.max(110, Math.round(h * 0.3));
-  const bagY = h - bagH - gap;
-  const logH = Math.min(220, Math.max(120, Math.round(h * 0.24)));
-  const logY = Math.max(gap, bagY - logH - gap);
+/** 默认摆位：桌面很大，窗口散开摆，中间留出场景。 */
+export function defaultWindows(size = DESK) {
+  const deskW = size.w ?? DESK.w;
+  const deskH = size.h ?? DESK.h;
+  const gap = 20;
+  const leftW = 300;
+  const rightW = 420;
 
   return {
     version: WINDOW_VERSION,
-    z: 10,
+    pan: { x: 0, y: 0 },
+    zoom: 1,
     windows: {
-      scene: { x: 0, y: 0, w: w - 2, h: h - 2, z: 1, min: false, vis: true },
+      scene: { x: 360, y: 20, w: deskW - 360 - rightW - gap * 2, h: deskH - 40, z: 1, min: false, vis: true },
 
-      status: { x: gap, y: gap, w: leftW, h: statusH, z: 3, min: false, vis: true },
-      info: { x: gap, y: infoY, w: leftW, h: infoH, z: 3, min: false, vis: true },
+      status: { x: gap, y: 20, w: leftW, h: 300, z: 3, min: false, vis: true },
+      info: { x: gap, y: 340, w: leftW, h: 360, z: 3, min: false, vis: true },
+      bag: { x: gap, y: 720, w: leftW, h: 220, z: 4, min: false, vis: true },
 
-      choices: { x: w - rightW - gap, y: gap, w: rightW, h: choicesH, z: 4, min: false, vis: true },
-      settings: { x: w - rightW - gap, y: settingsY, w: rightW, h: settingsH, z: 4, min: false, vis: true },
-
-      bag: { x: leftW + gap * 2, y: bagY, w: viewW, h: bagH, z: 5, min: false, vis: true },
-      log: { x: leftW + gap * 2, y: logY, w: viewW, h: logH, z: 6, min: false, vis: true },
+      log: { x: deskW - rightW - gap, y: 20, w: rightW, h: 380, z: 4, min: false, vis: true },
+      choices: { x: deskW - rightW - gap, y: 420, w: rightW, h: 420, z: 4, min: false, vis: true },
+      settings: { x: deskW - rightW - gap, y: 860, w: rightW, h: 240, z: 5, min: false, vis: true },
     },
   };
 }
@@ -64,6 +53,8 @@ export function cloneWindows(state) {
   return {
     version: WINDOW_VERSION,
     z: state.z ?? 10,
+    pan: { ...(state.pan ?? { x: 0, y: 0 }) },
+    zoom: state.zoom ?? 1,
     windows: Object.fromEntries(
       Object.entries(state.windows ?? {}).map(([id, win]) => [id, { ...win }]),
     ),
@@ -73,6 +64,8 @@ export function cloneWindows(state) {
 export function normalizeWindows(raw, size = { w: 1200, h: 760 }) {
   const base = defaultWindows(size);
   const state = cloneWindows(base);
+  if (raw && raw.pan && Number.isFinite(raw.pan.x) && Number.isFinite(raw.pan.y)) state.pan = { x: raw.pan.x, y: raw.pan.y };
+  if (raw && Number.isFinite(raw.zoom)) state.zoom = Math.max(0.4, Math.min(1.6, raw.zoom));
   if (!raw || typeof raw !== 'object' || !raw.windows) return state;
   if (raw.version !== WINDOW_VERSION) return state;
 
@@ -127,25 +120,17 @@ export function toggleVis(state, id) {
 }
 
 /** 窗口被拖出屏幕时拉回来。 */
-export function clampWindows(state, size = { w: 1200, h: 760 }) {
+export function clampWindows(state, size = DESK) {
   const next = cloneWindows(state);
   for (const win of Object.values(next.windows)) {
-    win.w = Math.min(Math.max(120, win.w), size.w);
-    win.h = Math.min(Math.max(48, win.h), size.h);
-    win.x = Math.min(Math.max(-win.w + 80, win.x), size.w - 60);
-    win.y = Math.min(Math.max(0, win.y), size.h - 30);
+    win.w = Math.max(160, win.w);
+    win.h = Math.max(60, win.h);
+    win.x = Math.min(Math.max(0, win.x), Math.max(0, size.w - 120));
+    win.y = Math.min(Math.max(0, win.y), Math.max(0, size.h - 60));
   }
   return next;
 }
-export function resizeWindow(state, id, w, h) {
-  const next = cloneWindows(state);
-  const win = next.windows[id];
-  if (!win) return next;
-  win.w = Math.max(160, Math.round(w));
-  win.h = Math.max(80, Math.round(h));
-  return next;
-}
-/** 槽位：预定义的屏幕矩形，拖动时吸附（参考平铺式窗口管理）。 */
+
 export function layoutSlots(size = { w: 1200, h: 760 }) {
   const { w, h } = size;
   const gap = 8;
@@ -172,29 +157,6 @@ export function layoutSlots(size = { w: 1200, h: 760 }) {
 }
 
 /** 找重叠面积最大的槽；重叠不足 minRatio 就不吸附。 */
-export function findSlot(slots, rect, minRatio = 0.18) {
-  let best = null;
-  let bestRatio = 0;
-
-  for (const slot of slots) {
-    const left = Math.max(slot.rect.x, rect.x);
-    const top = Math.max(slot.rect.y, rect.y);
-    const right = Math.min(slot.rect.x + slot.rect.w, rect.x + rect.w);
-    const bottom = Math.min(slot.rect.y + slot.rect.h, rect.y + rect.h);
-    const overlap = Math.max(0, right - left) * Math.max(0, bottom - top);
-    const windowArea = Math.max(1, rect.w * rect.h);
-    const slotArea = Math.max(1, slot.rect.w * slot.rect.h);
-    // 用 IoU：窗口和槽几乎重合才算命中，避免"全屏槽"总是赢
-    const ratio = overlap / Math.max(1, windowArea + slotArea - overlap);
-
-    if (ratio > bestRatio) {
-      bestRatio = ratio;
-      best = slot;
-    }
-  }
-
-  return bestRatio >= minRatio ? best : null;
-}
 
 export function placeWindow(state, id, rect) {
   const next = cloneWindows(state);
