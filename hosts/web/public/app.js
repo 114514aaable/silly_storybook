@@ -668,6 +668,14 @@
       <div class="scene-left">${leftItems.join('')}</div>
       <div class="scene-right">${rightCards.join('')}</div>`;
 
+    const targetSelect = $('intentTarget');
+    if (targetSelect) {
+      const current = targetSelect.value || 'world';
+      const npcs = scene.entities.filter((entity) => entity.kind === 'npc');
+      targetSelect.innerHTML = '<option value="world">世界</option>' + npcs.map((npc) => '<option value="' + esc(npc.id) + '">对' + esc(npc.name) + '说</option>').join('');
+      targetSelect.value = npcs.some((npc) => npc.id === current) ? current : 'world';
+    }
+
     $('ambient').innerHTML = scene.activities.map((activity) => `<div>${esc(activity.label)}</div>`).join('');
     $('exits').innerHTML = scene.exits.map((exit) => `<span class="exit">${esc(exit.label)}</span>`).join('');
   }
@@ -827,10 +835,11 @@
     $('intentInput').disabled = on;
   }
 
-  function sendText(text) {
+  function sendText(text, targetOverride = null) {
     if (state.offline || state.thinking) return;
+    const target = targetOverride ?? (document.getElementById('intentTarget')?.value || 'world');
     setThinking(true);
-    api('/api/say', { text })
+    api('/api/say', { text, target })
       .then(applyPayload)
       .catch((error) => toast(`观察者：${error.message}`))
       .finally(() => setThinking(false));
@@ -905,7 +914,7 @@
         const option = (state.options ?? [])[Number(button.dataset.suggest)];
         if (!option) return;
         if (option.actionId) sendCommand({ kind: 'choose', choiceId: option.actionId });
-        else sendText(option.intent);
+        else sendText(option.intent, 'world');
       });
     });
 

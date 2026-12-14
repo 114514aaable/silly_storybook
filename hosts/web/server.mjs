@@ -22,6 +22,7 @@ import { EFFECT_OPS } from '../../contracts/effect.mjs';
 import { matchChoice, proposeImprov } from '../../runtime/improv.mjs';
 import { suggestOptions } from '../../runtime/options.mjs';
 import { fallbackObserve, observeScene } from '../../runtime/observe.mjs';
+import { speakToNpc, SPEAK_OPS } from '../../runtime/npc-ai.mjs';
 import { sanitizeEffects, validateObserverOutput } from '../../runtime/observer.mjs';
 import { createStoryRuntime } from '../../runtime/bootstrap.mjs';
 import { buildShelfModel, storyMetaOf } from '../../runtime/menu.mjs';
@@ -447,6 +448,50 @@ export function createServer(options = {}) {
         app.optionCache = app.optionCache ?? new Map();
         if (app.optionCache.has(key)) {
           sendJson(response, 200, { options: app.optionCache.get(key) });
+          return;
+        }
+
+        const target = String(body.target ?? 'world');
+        const recentLines = runtime.state.transcript.slice(-4).map((entry) => entry.text);
+
+        if (target.startsWith('npc.')) {
+          const npc = runtime.canon.npcs?.[target];
+          if (!npc) {
+            sendJson(response, 400, { error: { code: 'say.bad_target', message: '没有这个 NPC：' + target } });
+            return;
+          }
+
+          const scene = {
+            title: runtime.view.sceneTitle,
+            zone: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.name ?? '',
+            description: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.description ?? '',
+            entities: (runtime.view.scene?.entities ?? []).map((entity) => ({ id: entity.id, name: entity.name, at: entity.at })),
+          };
+
+          const reply = await speakToNpc({
+            config: { base: args.llm.base, model: args.llm.model, apiKey: args.llm.key },
+            npc: { name: npc.name, detail: npc.detail },
+            knowledge: npc.knowledge ?? [],
+            scene,
+            text,
+            recent: recentLines,
+            effectsAllowed: SPEAK_OPS,
+          });
+
+          if (!reply.ok) {
+            sendJson(response, 422, { error: { code: 'npc.rejected', message: reply.error } });
+            return;
+          }
+
+          let outcome;
+          try {
+            outcome = runtime.submitImprov(reply.value);
+          } catch (error) {
+            sendJson(response, 422, { error: { code: 'npc.invalid_effect', message: error.message } });
+            return;
+          }
+
+          sendJson(response, 200, await appPayload(app, args.windowConfig, { outcome, routed: 'npc', target }));
           return;
         }
 
