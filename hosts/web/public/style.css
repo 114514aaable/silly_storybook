@@ -1518,3 +1518,21 @@ body.alt-select .panel-head, body.alt-select .panel-head * { user-select: none !
 .npc-row .npc { position: static; transform: none; width: 210px; }
 .npc-row .npc-prop { position: static; transform: none; display: inline-block; margin: 2px 8px 0 0; }
 .npc-at { display: block; font-size: 11px; color: var(--ink-faint); margin: 2px 0 4px; }
+
+/* 场景内：简单物品靠左，带状态的实体靠右 */
+.npc-row { justify-content: space-between; align-items: flex-start; flex-wrap: nowrap; }
+.scene-left {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-content: flex-start;
+  max-width: 46%;
+}
+.scene-right {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-left: auto;
+  max-width: 54%;
+}

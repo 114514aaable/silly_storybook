@@ -623,41 +623,50 @@
     $('sceneId').textContent = state.view.sceneId;
     $('sceneWatermark').textContent = (zone?.name ?? '').slice(0, 1);
 
-    $('npcRow').innerHTML = scene.entities.map((entity) => {
+    const leftItems = [];
+    const rightCards = [];
+
+    for (const entity of scene.entities) {
       const look = state.theme.npcs[entity.id] ?? { color: '#8fa6c4', initial: entity.name.slice(0, 1) };
       const slots = (state.view.entities ?? []).find((item) => item.id === entity.id)?.slots ?? [];
-      const slotHtml = slots.map((slot) => {
-        const text = slot.type === 'bool' ? (slot.value ? '是' : '否') : String(slot.value);
 
-        if (slot.widget === 'bar') {
-          const min = slot.min ?? 0;
-          const max = slot.max ?? 10;
-          const ratio = Math.max(0, Math.min(1, (Number(slot.value) - min) / Math.max(1, max - min)));
-          return `<span class="npc-slot npc-slot-bar"><span class="npc-slot-label">${esc(slot.label)}</span><span class="npc-slot-track"><span class="npc-slot-fill" style="width:${(ratio * 100).toFixed(0)}%"></span></span><span class="npc-slot-value">${esc(text)}</span></span>`;
-        }
+      if (entity.kind === 'npc' || slots.length > 0) {
+        const slotHtml = slots.map((slot) => {
+          const text = slot.type === 'bool' ? (slot.value ? '是' : '否') : String(slot.value);
 
-        if (slot.widget === 'square') {
-          return `<span class="npc-slot npc-slot-square"><b>${esc(text)}</b>${esc(slot.label)}</span>`;
-        }
+          if (slot.widget === 'bar') {
+            const min = slot.min ?? 0;
+            const max = slot.max ?? 10;
+            const ratio = Math.max(0, Math.min(1, (Number(slot.value) - min) / Math.max(1, max - min)));
+            return `<span class="npc-slot npc-slot-bar"><span class="npc-slot-label">${esc(slot.label)}</span><span class="npc-slot-track"><span class="npc-slot-fill" style="width:${(ratio * 100).toFixed(0)}%"></span></span><span class="npc-slot-value">${esc(text)}</span></span>`;
+          }
 
-        return `<span class="npc-slot">${esc(slot.label)} ${esc(text)}</span>`;
-      }).join('');
-      if (entity.role === 'prop' || entity.kind === 'object') {
+          if (slot.widget === 'square') {
+            return `<span class="npc-slot npc-slot-square"><b>${esc(text)}</b>${esc(slot.label)}</span>`;
+          }
+
+          return `<span class="npc-slot">${esc(slot.label)} ${esc(text)}</span>`;
+        }).join('');
+
+        rightCards.push(`
+          <div class="npc">
+            <span class="npc-avatar" style="background:${esc(look.color)}">${esc(look.initial)}</span>
+            <span>
+              <span class="npc-name">${esc(entity.name)}</span>
+              <span class="npc-at">${entity.at ? '在' + esc(entity.at) : ''}</span><br>
+              <span class="npc-detail">${esc(entity.detail ?? '')}</span>
+              <span class="npc-slots">${slotHtml}</span>
+            </span>
+          </div>`);
+      } else {
         const where = entity.at ? ' · ' + entity.at : '';
-        return `<span class="npc-prop">${esc(entity.name)}${esc(where)}</span>`;
+        leftItems.push(`<span class="npc-prop">${esc(entity.name)}${esc(where)}</span>`);
       }
+    }
 
-      return `
-        <div class="npc">
-          <span class="npc-avatar" style="background:${esc(look.color)}">${esc(look.initial)}</span>
-          <span>
-            <span class="npc-name">${esc(entity.name)}</span>
-            <span class="npc-at">${entity.at ? '在' + esc(entity.at) : ''}</span><br>
-            <span class="npc-detail">${esc(entity.detail ?? '')}</span>
-            <span class="npc-slots">${slotHtml}</span>
-          </span>
-        </div>`;
-    }).join('');
+    $('npcRow').innerHTML = `
+      <div class="scene-left">${leftItems.join('')}</div>
+      <div class="scene-right">${rightCards.join('')}</div>`;
 
     $('ambient').innerHTML = scene.activities.map((activity) => `<div>${esc(activity.label)}</div>`).join('');
     $('exits').innerHTML = scene.exits.map((exit) => `<span class="exit">${esc(exit.label)}</span>`).join('');
