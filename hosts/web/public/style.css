@@ -1558,3 +1558,8 @@ body.alt-select .panel-head, body.alt-select .panel-head * { user-select: none !
   font-size: 11px;
 }
 .log-speaker::after { content: '：'; margin-left: 2px; }
+
+/* 地图窗口 */
+.map-body { flex: 1 1 auto; min-height: 0; display: flex; }
+.map-svg { width: 100%; height: 100%; }
+.map-empty { padding: 12px; color: var(--ink-faint); font-size: 12px; }

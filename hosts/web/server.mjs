@@ -528,6 +528,25 @@ export function createServer(options = {}) {
         return;
       }
 
+      if (request.method === 'GET' && url.pathname === '/api/map') {
+        const runtime = requireStory(app);
+        const nodes = [...runtime.registry.nodes.values()].map((node) => ({
+          id: node.id,
+          title: node.title ?? node.id,
+        }));
+        const edges = [];
+
+        for (const node of runtime.registry.nodes.values()) {
+          for (const action of node.actions ?? []) {
+            if (action.kind !== 'move' || !action.next) continue;
+            edges.push({ from: node.id, to: action.next, label: action.label ?? '' });
+          }
+        }
+
+        sendJson(response, 200, { current: runtime.sceneId, nodes, edges });
+        return;
+      }
+
       if (request.method === 'POST' && url.pathname === '/api/say') {
         const runtime = requireStory(app);
         const body = await readJsonBody(request);

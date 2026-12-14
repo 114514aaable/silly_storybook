@@ -61,5 +61,7 @@ export function builtinWindows() {
     { id: 'choices', title: '选项', icon: '◆', defaultRect: { x: 1520, y: 520, w: 460, h: 520 } },
     { id: 'settings', title: '设置', icon: '⚙', defaultRect: { x: 1520, y: 1060, w: 460, h: 320 } },
     { id: 'codex', title: '图鉴', icon: '❖', defaultRect: { x: 640, y: 120, w: 800, h: 620 }, defaultVisible: false, z: 6 },
+    { id: 'map', title: '大地图', icon: '◉', defaultRect: { x: 560, y: 160, w: 760, h: 520 }, defaultVisible: false, z: 6 },
+    { id: 'minimap', title: '小地图', icon: '◇', defaultRect: { x: 1180, y: 520, w: 300, h: 240 }, defaultVisible: true, z: 7 },
   ]);
 }
