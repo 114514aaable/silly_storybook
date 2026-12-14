@@ -306,6 +306,47 @@ async function sendStatic(response, name, type) {
   }
 }
 
+async function npcDialogue({ app, args, runtime, targetId, text }) {
+  const npc = runtime.canon.npcs?.[targetId];
+  if (!npc) {
+    return { ok: false, status: 400, code: 'say.bad_target', message: '没有这个 NPC：' + targetId };
+  }
+
+  const scene = {
+    title: runtime.view.sceneTitle,
+    zone: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.name ?? '',
+    description: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.description ?? '',
+    entities: (runtime.view.scene?.entities ?? []).map((entity) => ({ id: entity.id, name: entity.name, at: entity.at })),
+  };
+
+  const reply = await speakToNpc({
+    config: { base: args.llm.base, model: args.llm.model, apiKey: args.llm.key },
+    npc: { name: npc.name, detail: npc.detail },
+    knowledge: npc.knowledge ?? [],
+    scene,
+    text,
+    recent: runtime.state.transcript.slice(-4).map((entry) => entry.text),
+    effectsAllowed: SPEAK_OPS,
+  });
+
+  if (!reply.ok) {
+    return { ok: false, status: 422, code: 'npc.rejected', message: reply.error };
+  }
+
+  try {
+    const outcome = runtime.submitImprov({ ...reply.value, speaker: npc.name, target: targetId });
+    return { ok: true, outcome, target: targetId };
+  } catch (error) {
+    // 效果不合法就丢掉效果，保留这句回话
+    try {
+      const outcome = runtime.submitImprov({ ...reply.value, effects: [], speaker: npc.name, target: targetId });
+      return { ok: true, outcome, target: targetId };
+    } catch {
+      return { ok: false, status: 422, code: 'npc.invalid_effect', message: error.message };
+    }
+  }
+}
+
 export function createServer(options = {}) {
   const args = {
     port: 4180,
@@ -461,9 +502,9 @@ export function createServer(options = {}) {
             title: runtime.view.sceneTitle,
             zone: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.name ?? '',
             description: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.description ?? '',
-            entities: (runtime.view.scene?.entities ?? []).map((entity) => ({ id: entity.id, name: entity.name, at: entity.at })),
+            entities: (runtime.view.scene?.entities ?? []).map((entity) => ({ id: entity.id, name: entity.name, at: entity.at, kind: entity.kind })),
           },
-          actions: runtime.choices.map((choice) => ({ id: choice.id, label: choice.label })),
+          actions: runtime.choices.filter((choice) => choice.kind !== 'talk').map((choice) => ({ id: choice.id, label: choice.label })),
           inventory,
           recent: runtime.state.transcript.slice(-3).map((entry) => entry.text),
         });
@@ -492,43 +533,12 @@ export function createServer(options = {}) {
         const recentLines = runtime.state.transcript.slice(-4).map((entry) => entry.text);
 
         if (target.startsWith('npc.')) {
-          const npc = runtime.canon.npcs?.[target];
-          if (!npc) {
-            sendJson(response, 400, { error: { code: 'say.bad_target', message: '没有这个 NPC：' + target } });
+          const result = await npcDialogue({ app, args, runtime, targetId: target, text });
+          if (!result.ok) {
+            sendJson(response, result.status, { error: { code: result.code, message: result.message } });
             return;
           }
-
-          const scene = {
-            title: runtime.view.sceneTitle,
-            zone: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.name ?? '',
-            description: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.description ?? '',
-            entities: (runtime.view.scene?.entities ?? []).map((entity) => ({ id: entity.id, name: entity.name, at: entity.at })),
-          };
-
-          const reply = await speakToNpc({
-            config: { base: args.llm.base, model: args.llm.model, apiKey: args.llm.key },
-            npc: { name: npc.name, detail: npc.detail },
-            knowledge: npc.knowledge ?? [],
-            scene,
-            text,
-            recent: recentLines,
-            effectsAllowed: SPEAK_OPS,
-          });
-
-          if (!reply.ok) {
-            sendJson(response, 422, { error: { code: 'npc.rejected', message: reply.error } });
-            return;
-          }
-
-          let outcome;
-          try {
-            outcome = runtime.submitImprov({ ...reply.value, speaker: npc.name, target });
-          } catch (error) {
-            sendJson(response, 422, { error: { code: 'npc.invalid_effect', message: error.message } });
-            return;
-          }
-
-          sendJson(response, 200, await appPayload(app, args.windowConfig, { outcome, routed: 'npc', target }));
+          sendJson(response, 200, await appPayload(app, args.windowConfig, { outcome: result.outcome, routed: 'npc', target }));
           return;
         }
 
@@ -590,6 +600,14 @@ export function createServer(options = {}) {
         // refs 命中可用动作 → 走确定性命令，和点选项完全一致
         const matched = matchChoice(proposal.value.refs, runtime.choices);
         if (matched) {
+          const nodeAction = runtime.node?.actions?.find((action) => action.id === matched.id);
+          if (matched.kind === 'talk' && nodeAction?.npcId) {
+            const result = await npcDialogue({ app, args, runtime, targetId: nodeAction.npcId, text });
+            if (result.ok) {
+              sendJson(response, 200, await appPayload(app, args.windowConfig, { outcome: result.outcome, routed: 'npc', target: result.target }));
+              return;
+            }
+          }
           const outcome = runtime.execute({ kind: 'choose', choiceId: matched.id });
           sendJson(response, 200, await appPayload(app, args.windowConfig, { outcome, routed: 'action' }));
           return;
@@ -599,8 +617,12 @@ export function createServer(options = {}) {
         try {
           outcome = runtime.submitImprov(proposal.value);
         } catch (error) {
-          sendJson(response, 422, { error: { code: 'observer.invalid_effect', message: error.message } });
-          return;
+          try {
+            outcome = runtime.submitImprov({ ...proposal.value, effects: [] });
+          } catch {
+            sendJson(response, 422, { error: { code: 'observer.invalid_effect', message: error.message } });
+            return;
+          }
         }
         sendJson(response, 200, await appPayload(app, args.windowConfig, { outcome, routed: 'improv' }));
         return;

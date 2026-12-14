@@ -44,7 +44,7 @@ test('主线：门口 → 吧台 → 离开，三条线索都能拿到', () => {
   assert.ok(runtime.state.transcript.length >= 6);
 });
 
-test('选择真的改状态：同一行动成功和失败留下不同的 flag / 关系 / 时钟', () => {
+test('选择真的改状态：同一行动成功和失败留下不同的 flag / 时钟（关系改由 AI 决定）', () => {
   const samples = [];
   for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
     const { runtime } = startStory(seed);
@@ -63,7 +63,6 @@ test('选择真的改状态：同一行动成功和失败留下不同的 flag / 
   assert.ok(successState.clocks['clock.rumor'].value >= 1);
 
   const failureState = failure[0].state;
-  assert.equal(failureState.relationships['npc.innkeeper'], -1);
   assert.ok(failureState.clocks['clock.guard'].value >= 1);
 });
 

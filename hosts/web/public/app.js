@@ -714,7 +714,7 @@
 
     box.innerHTML = entries.map((entry, index) => {
       const tag = entry.kind === 'enter' ? '›' : entry.kind === 'action' ? '>' : '·';
-      const label = entry.actionId ? `<span class="log-label">${esc(entry.actionId)}</span>` : '';
+      const label = '';
       const meta = entry.meta ?? {};
       const hasMeta = (meta.deltas?.length ?? 0) + (meta.observations?.length ?? 0) + (meta.hooks?.length ?? 0) > 0;
       const dot = hasMeta ? '<span class="log-dot">·</span>' : '';
@@ -917,7 +917,8 @@
       button.addEventListener('click', () => {
         const option = (state.options ?? [])[Number(button.dataset.suggest)];
         if (!option) return;
-        if (option.actionId) sendCommand({ kind: 'choose', choiceId: option.actionId });
+        if (option.target) sendText(option.intent, option.target);
+        else if (option.actionId) sendCommand({ kind: 'choose', choiceId: option.actionId });
         else sendText(option.intent, 'world');
       });
     });
