@@ -1451,3 +1451,14 @@ body.is-dragging, body.is-dragging * {
   background: linear-gradient(135deg, transparent 50%, rgba(255, 255, 255, 0.25) 50%);
   z-index: 2;
 }
+/* 拖动时显示的槽位预览框 */
+.slot-guide {
+  position: absolute;
+  border: 1px dashed rgba(127, 179, 213, 0.35);
+  pointer-events: none;
+}
+.slot-guide.is-target {
+  border-color: var(--accent);
+  background: rgba(127, 179, 213, 0.10);
+  box-shadow: 0 0 0 1px rgba(127, 179, 213, 0.25) inset;
+}

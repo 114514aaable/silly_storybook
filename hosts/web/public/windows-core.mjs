@@ -145,3 +145,44 @@ export function resizeWindow(state, id, w, h) {
   win.h = Math.max(80, Math.round(h));
   return next;
 }
+/** 槽位：默认摆位就是可吸附的槽。scene 不参与。 */
+export function layoutSlots(size = { w: 1200, h: 760 }) {
+  const base = defaultWindows(size);
+  return Object.entries(base.windows)
+    .filter(([id]) => id !== 'scene')
+    .map(([id, rect]) => ({ id, rect: { x: rect.x, y: rect.y, w: rect.w, h: rect.h } }));
+}
+
+/** 找重叠面积最大的槽；重叠不足 minRatio 就不吸附。 */
+export function findSlot(slots, rect, minRatio = 0.18) {
+  let best = null;
+  let bestRatio = 0;
+
+  for (const slot of slots) {
+    const left = Math.max(slot.rect.x, rect.x);
+    const top = Math.max(slot.rect.y, rect.y);
+    const right = Math.min(slot.rect.x + slot.rect.w, rect.x + rect.w);
+    const bottom = Math.min(slot.rect.y + slot.rect.h, rect.y + rect.h);
+    const overlap = Math.max(0, right - left) * Math.max(0, bottom - top);
+    const area = Math.max(1, rect.w * rect.h);
+    const ratio = overlap / area;
+
+    if (ratio > bestRatio) {
+      bestRatio = ratio;
+      best = slot;
+    }
+  }
+
+  return bestRatio >= minRatio ? best : null;
+}
+
+export function placeWindow(state, id, rect) {
+  const next = cloneWindows(state);
+  const win = next.windows[id];
+  if (!win) return next;
+  win.x = Math.round(rect.x);
+  win.y = Math.round(rect.y);
+  win.w = Math.max(120, Math.round(rect.w));
+  win.h = Math.max(48, Math.round(rect.h));
+  return next;
+}

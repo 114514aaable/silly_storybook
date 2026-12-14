@@ -1253,31 +1253,71 @@
     return bar;
   }
 
+  function clearSlotGuides() {
+    document.querySelectorAll('.slot-guide').forEach((node) => node.remove());
+  }
+
   function bindDrag(el, id, bar) {
     bar.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
       if (event.target.closest('.win-btn')) return;
+      if (id === 'scene') return;
 
       event.preventDefault();
       wins = winCore.raiseWindow(wins, id);
       applyWindows();
 
-      const startX = event.clientX;
-      const startY = event.clientY;
+      const appRect = document.querySelector('.app').getBoundingClientRect();
+      const scale = (appRect.width / 1440) || 1;
+      const designX = (event.clientX - appRect.left) / scale;
+      const designY = (event.clientY - appRect.top) / scale;
       const origin = { x: wins.windows[id].x, y: wins.windows[id].y };
+
+      const slots = winCore.layoutSlots({ w: 1440, h: 900 });
+      let target = null;
+
+      clearSlotGuides();
+      for (const slot of slots) {
+        const guide = document.createElement('div');
+        guide.className = 'slot-guide';
+        guide.dataset.slot = slot.id;
+        guide.style.left = slot.rect.x + 'px';
+        guide.style.top = slot.rect.y + 'px';
+        guide.style.width = slot.rect.w + 'px';
+        guide.style.height = slot.rect.h + 'px';
+        guide.style.zIndex = '40';
+        $('gameScreen').appendChild(guide);
+      }
+
       winDrag = id;
       document.body.classList.add('is-dragging');
 
       const onMove = (moveEvent) => {
         if (!winDrag) return;
-        const next = winCore.moveWindow(wins, id, origin.x + moveEvent.clientX - startX, origin.y + moveEvent.clientY - startY);
-        wins = winCore.clampWindows(next, screenSize());
+
+        const mx = (moveEvent.clientX - appRect.left) / scale - designX;
+        const my = (moveEvent.clientY - appRect.top) / scale - designY;
+        wins = winCore.moveWindow(wins, id, origin.x + mx, origin.y + my);
         applyWindows();
+
+        const win = wins.windows[id];
+        target = winCore.findSlot(slots, { x: win.x, y: win.y, w: win.w, h: win.h });
+
+        for (const guide of document.querySelectorAll('.slot-guide')) {
+          guide.classList.toggle('is-target', Boolean(target) && guide.dataset.slot === target.id);
+        }
       };
 
       const onUp = () => {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
+
+        if (target) {
+          wins = winCore.placeWindow(wins, id, target.rect);
+          applyWindows();
+        }
+
+        clearSlotGuides();
         winDrag = null;
         document.body.classList.remove('is-dragging');
         saveWins();
