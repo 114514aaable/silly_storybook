@@ -1394,3 +1394,24 @@ body.is-panning, body.is-panning * { cursor: grabbing !important; }
 }
 
 .win-icon { color: var(--ink-faint); font-size: 12px; opacity: 0.8; }
+/* ---------------------------------------------------------------- 选中与拖动分离 */
+
+/* 标题栏/按钮：不可选中（拖动的把手） */
+.win-bar, .win-bar *, .panel-head, .panel-head *, .win-btn, .win-icon {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 正文内容：可以正常选中复制 */
+.win > .win-bar ~ *,
+[data-dock] > .win-bar ~ * {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* 拖动中临时禁止选中 */
+body.is-dragging, body.is-dragging *,
+body.is-panning, body.is-panning * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
