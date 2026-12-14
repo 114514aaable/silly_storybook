@@ -1416,3 +1416,13 @@ body { user-select: none; -webkit-user-select: none; }
 body.alt-select, body.alt-select * { user-select: text !important; -webkit-user-select: text !important; }
 body.alt-select .win-bar, body.alt-select .win-bar *,
 body.alt-select .panel-head, body.alt-select .panel-head * { user-select: none !important; }
+
+/* 最小化 = 一个小标题框 */
+.win.is-min {
+  width: 200px !important;
+  height: 38px !important;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+.win.is-min > .win-bar { border-bottom: 0; }
+.win.is-min .win-actions { display: flex; }

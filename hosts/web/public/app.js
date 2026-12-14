@@ -1250,19 +1250,6 @@
       });
       actions.appendChild(min);
 
-      const hide = document.createElement('button');
-      hide.type = 'button';
-      hide.className = 'win-btn';
-      hide.textContent = '×';
-      hide.title = '隐藏';
-      hide.addEventListener('click', (event) => {
-        event.stopPropagation();
-        wins = winCore.toggleVis(wins, id);
-        saveWins();
-        applyWindows();
-      });
-      actions.appendChild(hide);
-
       bar.appendChild(actions);
     }
 
@@ -1370,20 +1357,8 @@
 
       const name = document.createElement('span');
       name.className = 'pm-name';
-      name.textContent = winCore.WINDOW_TITLES[id] + (win.vis ? '' : '（已隐藏）');
+      name.textContent = winCore.WINDOW_TITLES[id];
       row.appendChild(name);
-
-      const toggle = document.createElement('button');
-      toggle.type = 'button';
-      toggle.className = 'pm-hide';
-      toggle.textContent = win.vis ? '隐藏' : '显示';
-      toggle.addEventListener('click', () => {
-        wins = winCore.toggleVis(wins, id);
-        saveWins();
-        applyWindows();
-        openWinManager();
-      });
-      row.appendChild(toggle);
 
       const min = document.createElement('button');
       min.type = 'button';
