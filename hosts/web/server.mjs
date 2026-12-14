@@ -530,13 +530,17 @@ export function createServer(options = {}) {
 
       if (request.method === 'GET' && url.pathname === '/api/map') {
         const runtime = requireStory(app);
-        const nodes = [...runtime.registry.nodes.values()].map((node) => ({
+        const allNodes = runtime.registry.nodes instanceof Map
+          ? [...runtime.registry.nodes.values()]
+          : Object.values(runtime.registry.nodes ?? {});
+
+        const nodes = allNodes.map((node) => ({
           id: node.id,
           title: node.title ?? node.id,
         }));
         const edges = [];
 
-        for (const node of runtime.registry.nodes.values()) {
+        for (const node of allNodes) {
           for (const action of node.actions ?? []) {
             if (action.kind !== 'move' || !action.next) continue;
             edges.push({ from: node.id, to: action.next, label: action.label ?? '' });
