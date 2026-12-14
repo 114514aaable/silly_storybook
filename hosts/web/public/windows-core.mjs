@@ -1,11 +1,12 @@
 /**
- * 浮动窗口（窗口套窗口）状态核心：纯数据，不碰 DOM。
+ * 世界 + 相机：窗口是这个世界里的"建筑"，相机负责平移缩放。
  *
- *   rect   { x, y, w, h }   像素，相对游戏屏幕
- *   z      叠放顺序，越大越前
- *   min    最小化（只剩标题条）
- *   vis    是否显示；隐藏的窗口仍在这里，管理器能找回
+ *   world    世界尺寸（比视口大）
+ *   camera   { x, y, zoom }，x/y 为世界坐标平移到视口左上角的位置
+ *   windows  每个窗口在世界坐标里的 rect / z / min / vis
  */
+
+export const WORLD = { w: 4200, h: 3000 };
 
 export const WINDOW_IDS = ['scene', 'status', 'info', 'log', 'bag', 'choices', 'settings'];
 
@@ -19,35 +20,28 @@ export const WINDOW_TITLES = {
   settings: '设置',
 };
 
-export const WINDOW_VERSION = 3;
+export const WINDOW_VERSION = 4;
 
-export const DESK = { w: 2200, h: 1400 };
-
-/** 默认摆位：按视口比例算，窗口坐标是真实像素。 */
-export function defaultWindows(size = { w: 1440, h: 900 }) {
-  const w = Math.max(640, size.w);
-  const h = Math.max(480, size.h);
-  const gap = 12;
-  const leftW = Math.max(180, Math.min(300, Math.round(w * 0.2)));
-  const rightW = Math.max(280, Math.min(440, Math.round(w * 0.3)));
-  const sceneX = leftW + gap * 2;
-  const sceneW = Math.max(240, w - sceneX - rightW - gap);
-  const rightX = w - rightW - gap;
+export function defaultWindows(size = WORLD) {
+  const w = size.w ?? WORLD.w;
+  const h = size.h ?? WORLD.h;
+  const gap = 24;
+  const leftW = 340;
+  const rightW = 460;
 
   return {
     version: WINDOW_VERSION,
-    pan: { x: 0, y: 0 },
-    zoom: 1,
+    camera: { x: 0, y: 0, zoom: 1 },
     windows: {
-      scene: { x: sceneX, y: gap, w: sceneW, h: Math.max(200, h - gap * 2), z: 1, min: false, vis: true },
+      scene: { x: 400, y: 40, w: w - 400 - rightW - gap * 2, h: h - 80, z: 1, min: false, vis: true },
 
-      status: { x: gap, y: gap, w: leftW, h: Math.round(h * 0.34), z: 3, min: false, vis: true },
-      info: { x: gap, y: gap + Math.round(h * 0.34) + gap, w: leftW, h: Math.round(h * 0.34), z: 3, min: false, vis: true },
-      bag: { x: gap, y: h - Math.round(h * 0.2) - gap, w: leftW, h: Math.round(h * 0.2), z: 3, min: false, vis: true },
+      status: { x: gap, y: 40, w: leftW, h: 380, z: 3, min: false, vis: true },
+      info: { x: gap, y: 440, w: leftW, h: 440, z: 3, min: false, vis: true },
+      bag: { x: gap, y: 900, w: leftW, h: 300, z: 3, min: false, vis: true },
 
-      log: { x: rightX, y: gap, w: rightW, h: Math.round(h * 0.34), z: 4, min: false, vis: true },
-      choices: { x: rightX, y: gap + Math.round(h * 0.34) + gap, w: rightW, h: Math.round(h * 0.4), z: 4, min: false, vis: true },
-      settings: { x: rightX, y: h - Math.round(h * 0.2) - gap, w: rightW, h: Math.round(h * 0.2), z: 4, min: false, vis: true },
+      log: { x: w - rightW - gap, y: 40, w: rightW, h: 460, z: 4, min: false, vis: true },
+      choices: { x: w - rightW - gap, y: 520, w: rightW, h: 520, z: 4, min: false, vis: true },
+      settings: { x: w - rightW - gap, y: 1060, w: rightW, h: 320, z: 4, min: false, vis: true },
     },
   };
 }
@@ -55,45 +49,45 @@ export function defaultWindows(size = { w: 1440, h: 900 }) {
 export function cloneWindows(state) {
   return {
     version: WINDOW_VERSION,
-    z: state.z ?? 10,
-    pan: { ...(state.pan ?? { x: 0, y: 0 }) },
-    zoom: state.zoom ?? 1,
+    camera: { ...(state.camera ?? { x: 0, y: 0, zoom: 1 }) },
     windows: Object.fromEntries(
       Object.entries(state.windows ?? {}).map(([id, win]) => [id, { ...win }]),
     ),
   };
 }
 
-export function normalizeWindows(raw, size = { w: 1200, h: 760 }) {
+export function normalizeWindows(raw, size = WORLD) {
   const base = defaultWindows(size);
   const state = cloneWindows(base);
-  if (raw && raw.pan && Number.isFinite(raw.pan.x) && Number.isFinite(raw.pan.y)) state.pan = { x: raw.pan.x, y: raw.pan.y };
-  if (raw && Number.isFinite(raw.zoom)) state.zoom = Math.max(0.4, Math.min(1.6, raw.zoom));
   if (!raw || typeof raw !== 'object' || !raw.windows) return state;
   if (raw.version !== WINDOW_VERSION) return state;
 
   for (const id of WINDOW_IDS) {
     const source = raw.windows[id];
     if (!source || typeof source !== 'object') continue;
-    const list = state.windows[id];
+    const win = state.windows[id];
     for (const key of ['x', 'y', 'w', 'h', 'z']) {
-      if (Number.isFinite(source[key])) list[key] = source[key];
+      if (Number.isFinite(source[key])) win[key] = source[key];
     }
-    list.w = Math.max(120, list.w);
-    list.h = Math.max(48, list.h);
-    list.min = Boolean(source.min);
-    list.vis = source.vis !== false;
+    win.w = Math.max(160, win.w);
+    win.h = Math.max(60, win.h);
+    win.min = Boolean(source.min);
+    win.vis = source.vis !== false;
   }
 
-  state.z = Number.isFinite(raw.z) ? raw.z : state.z;
+  const camera = raw.camera ?? {};
+  if (Number.isFinite(camera.x)) state.camera.x = camera.x;
+  if (Number.isFinite(camera.y)) state.camera.y = camera.y;
+  if (Number.isFinite(camera.zoom)) state.camera.zoom = Math.max(0.4, Math.min(2, camera.zoom));
+
   return state;
 }
 
 export function raiseWindow(state, id) {
   const next = cloneWindows(state);
   if (!next.windows[id]) return next;
-  next.z += 1;
-  next.windows[id].z = next.z;
+  const maxZ = Math.max(...Object.values(next.windows).map((win) => win.z ?? 0));
+  next.windows[id].z = maxZ + 1;
   return next;
 }
 
@@ -103,6 +97,26 @@ export function moveWindow(state, id, x, y) {
   if (!win) return next;
   win.x = Math.round(x);
   win.y = Math.round(y);
+  return next;
+}
+
+export function resizeWindow(state, id, w, h) {
+  const next = cloneWindows(state);
+  const win = next.windows[id];
+  if (!win) return next;
+  win.w = Math.max(160, Math.round(w));
+  win.h = Math.max(60, Math.round(h));
+  return next;
+}
+
+export function placeWindow(state, id, rect) {
+  const next = cloneWindows(state);
+  const win = next.windows[id];
+  if (!win) return next;
+  win.x = Math.round(rect.x);
+  win.y = Math.round(rect.y);
+  win.w = Math.max(160, Math.round(rect.w));
+  win.h = Math.max(60, Math.round(rect.h));
   return next;
 }
 
@@ -122,52 +136,38 @@ export function toggleVis(state, id) {
   return next;
 }
 
-/** 窗口被拖出屏幕时拉回来。 */
-export function clampWindows(state, size = DESK) {
+export function clampWindows(state) {
   const next = cloneWindows(state);
   for (const win of Object.values(next.windows)) {
-    win.w = Math.max(160, win.w);
-    win.h = Math.max(60, win.h);
-    win.x = Math.min(Math.max(0, win.x), Math.max(0, size.w - 120));
-    win.y = Math.min(Math.max(0, win.y), Math.max(0, size.h - 60));
+    win.w = Math.min(Math.max(160, win.w), WORLD.w);
+    win.h = Math.min(Math.max(60, win.h), WORLD.h);
+    win.x = Math.min(Math.max(0, win.x), WORLD.w - 120);
+    win.y = Math.min(Math.max(0, win.y), WORLD.h - 60);
   }
   return next;
 }
 
-export function layoutSlots(size = { w: 1200, h: 760 }) {
-  const { w, h } = size;
-  const gap = 8;
-  const colW = Math.round(w * 0.28);
-  const centerX = colW + gap;
-  const centerW = w - colW * 2 - gap * 2;
-  const rightX = w - colW;
-  const halfH = Math.round(h / 2);
-  const bottomH = Math.round(h * 0.2);
-
-  return [
-    { id: 'full', rect: { x: 0, y: 0, w, h } },
-    { id: 'left', rect: { x: 0, y: 0, w: colW, h } },
-    { id: 'right', rect: { x: rightX, y: 0, w: colW, h } },
-    { id: 'center', rect: { x: centerX, y: 0, w: centerW, h } },
-    { id: 'top', rect: { x: 0, y: 0, w, h: halfH } },
-    { id: 'bottom', rect: { x: 0, y: halfH, w, h: h - halfH } },
-    { id: 'left-top', rect: { x: 0, y: 0, w: colW, h: halfH } },
-    { id: 'left-bottom', rect: { x: 0, y: halfH, w: colW, h: h - halfH } },
-    { id: 'right-top', rect: { x: rightX, y: 0, w: colW, h: halfH } },
-    { id: 'right-bottom', rect: { x: rightX, y: halfH, w: colW, h: h - halfH } },
-    { id: 'bottom-bar', rect: { x: centerX, y: h - bottomH, w: centerW, h: bottomH } },
-  ];
+/** 相机夹在世界内：缩放后世界不能露出视口外。 */
+export function clampCamera(camera, view = { w: 1200, h: 800 }) {
+  const zoom = Math.max(0.4, Math.min(2, camera.zoom ?? 1));
+  const worldW = WORLD.w * zoom;
+  const worldH = WORLD.h * zoom;
+  const minX = Math.min(0, view.w - worldW);
+  const minY = Math.min(0, view.h - worldH);
+  return {
+    zoom,
+    x: Math.min(0, Math.max(minX, camera.x ?? 0)),
+    y: Math.min(0, Math.max(minY, camera.y ?? 0)),
+  };
 }
 
-/** 找重叠面积最大的槽；重叠不足 minRatio 就不吸附。 */
-
-export function placeWindow(state, id, rect) {
-  const next = cloneWindows(state);
-  const win = next.windows[id];
-  if (!win) return next;
-  win.x = Math.round(rect.x);
-  win.y = Math.round(rect.y);
-  win.w = Math.max(120, Math.round(rect.w));
-  win.h = Math.max(48, Math.round(rect.h));
-  return next;
+/** 以视口内一点为中心缩放。 */
+export function zoomAt(camera, view, clientX, clientY, factor) {
+  const zoom = Math.max(0.4, Math.min(2, (camera.zoom ?? 1) * factor));
+  const k = zoom / (camera.zoom ?? 1);
+  return clampCamera({
+    zoom,
+    x: clientX - (clientX - camera.x) * k,
+    y: clientY - (clientY - camera.y) * k,
+  }, view);
 }

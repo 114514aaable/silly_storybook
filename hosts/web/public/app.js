@@ -1118,7 +1118,7 @@
 
   // ------------------------------------------------------------ 浮动窗口（MDI）
 
-  const WIN_KEY = 'storybook.windows.v5';
+  const WIN_KEY = 'storybook.windows.v6';
   let winCore = null;
   let wins = null;
   let winReady = false;
@@ -1149,6 +1149,13 @@
     return document.querySelector('[data-dock="' + id + '"]');
   }
 
+  function applyWorldTransform() {
+    const world = $('world');
+    if (!world) return;
+    const cam = wins.camera;
+    world.style.transform = 'translate(' + cam.x + 'px,' + cam.y + 'px) scale(' + cam.zoom + ')';
+  }
+
   function applyWindows() {
     for (const id of winCore.WINDOW_IDS) {
       const el = winEl(id);
@@ -1163,7 +1170,7 @@
       el.style.display = win.vis ? 'flex' : 'none';
       el.classList.toggle('is-min', win.min);
     }
-    if (typeof applyDeskTransform === 'function') applyDeskTransform();
+    applyWorldTransform();
   }
 
   function ensureChrome(el, id) {
@@ -1262,8 +1269,7 @@
       wins = winCore.raiseWindow(wins, id);
       applyWindows();
 
-      const appRect = document.querySelector('.app').getBoundingClientRect();
-      const scale = 1;
+      const zoom = wins.camera.zoom || 1;
       const origin = { x: wins.windows[id].x, y: wins.windows[id].y };
       const startX = event.clientX;
       const startY = event.clientY;
@@ -1273,10 +1279,10 @@
 
       const onMove = (moveEvent) => {
         if (!winDrag) return;
-        const dx = (moveEvent.clientX - startX) / scale;
-        const dy = (moveEvent.clientY - startY) / scale;
+        const dx = (moveEvent.clientX - startX) / zoom;
+        const dy = (moveEvent.clientY - startY) / zoom;
         wins = winCore.moveWindow(wins, id, origin.x + dx, origin.y + dy);
-        wins = winCore.clampWindows(wins, screenSize());
+        wins = winCore.clampWindows(wins);
         applyWindows();
       };
 
@@ -1368,6 +1374,10 @@
     }
   }
 
+  function viewportSize() {
+    return { w: window.innerWidth, h: window.innerHeight };
+  }
+
   async function initDock() {
     if (winReady) return;
     winReady = true;
@@ -1388,7 +1398,22 @@
       zone.remove();
     }
 
-    wins = winCore.normalizeWindows(loadWins(), screenSize());
+    let world = $('world');
+    if (!world) {
+      world = document.createElement('div');
+      world.id = 'world';
+      world.className = 'world';
+      screen.appendChild(world);
+    }
+    world.style.width = winCore.WORLD.w + 'px';
+    world.style.height = winCore.WORLD.h + 'px';
+
+    for (const panel of [...screen.querySelectorAll(':scope > [data-dock]')]) {
+      world.appendChild(panel);
+    }
+
+    wins = winCore.normalizeWindows(loadWins(), viewportSize());
+    wins.camera = winCore.clampCamera(wins.camera, viewportSize());
 
     for (const id of winCore.WINDOW_IDS) {
       const el = winEl(id);
@@ -1402,6 +1427,68 @@
         });
       }
     }
+
+    // 方向键 / WASD 平移
+    window.addEventListener('keydown', (event) => {
+      if (event.target && /INPUT|TEXTAREA/.test(event.target.tagName)) return;
+      const step = 120;
+      const moves = {
+        ArrowLeft: [step, 0], a: [step, 0], A: [step, 0],
+        ArrowRight: [-step, 0], d: [-step, 0], D: [-step, 0],
+        ArrowUp: [0, step], w: [0, step], W: [0, step],
+        ArrowDown: [0, -step], s: [0, -step], S: [0, -step],
+      };
+      const move = moves[event.key];
+      if (!move) return;
+      event.preventDefault();
+      const zoom = wins.camera.zoom || 1;
+      wins.camera = winCore.clampCamera({ ...wins.camera, x: wins.camera.x + move[0] / zoom, y: wins.camera.y + move[1] / zoom }, viewportSize());
+      applyWindows();
+      saveWins();
+    });
+
+    // 滚轮缩放（以鼠标为中心）
+    screen.addEventListener('wheel', (event) => {
+      if (event.target.closest && event.target.closest('.win') && !event.ctrlKey) return;
+      event.preventDefault();
+      const factor = Math.exp(-event.deltaY * 0.0012);
+      wins.camera = winCore.zoomAt(wins.camera, viewportSize(), event.clientX, event.clientY, factor);
+      applyWindows();
+      saveWins();
+    }, { passive: false });
+
+    // 拖空白平移
+    let panDrag = null;
+    world.addEventListener('pointerdown', (event) => {
+      if (event.target !== world) return;
+      event.preventDefault();
+      panDrag = { startX: event.clientX, startY: event.clientY, origin: { ...wins.camera } };
+      document.body.classList.add('is-panning');
+    });
+
+    window.addEventListener('pointermove', (event) => {
+      if (!panDrag) return;
+      const zoom = wins.camera.zoom || 1;
+      wins.camera = winCore.clampCamera({
+        ...wins.camera,
+        x: panDrag.origin.x + (event.clientX - panDrag.startX) / zoom,
+        y: panDrag.origin.y + (event.clientY - panDrag.startY) / zoom,
+      }, viewportSize());
+      applyWindows();
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (!panDrag) return;
+      panDrag = null;
+      document.body.classList.remove('is-panning');
+      saveWins();
+    });
+
+    window.addEventListener('resize', () => {
+      wins = winCore.clampWindows(wins);
+      wins.camera = winCore.clampCamera(wins.camera, viewportSize());
+      applyWindows();
+    });
 
     let button = document.getElementById('btnPanelManager');
     if (!button) {
@@ -1418,11 +1505,6 @@
     });
 
     document.addEventListener('click', closeWinManager);
-
-    window.addEventListener('resize', () => {
-      wins = winCore.clampWindows(wins, screenSize());
-      applyWindows();
-    });
 
     applyWindows();
   }

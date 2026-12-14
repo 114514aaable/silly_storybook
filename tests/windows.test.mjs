@@ -2,73 +2,85 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  WORLD,
+  clampCamera,
   clampWindows,
   defaultWindows,
   moveWindow,
   normalizeWindows,
   raiseWindow,
+  resizeWindow,
   toggleMin,
   toggleVis,
+  zoomAt,
 } from '../hosts/web/public/windows-core.mjs';
 
-const SIZE = { w: 1200, h: 760 };
+const SIZE = { w: 1440, h: 900 };
 
-test('默认窗口：场景铺底，其他窗口在屏幕内', () => {
-  const state = defaultWindows(SIZE);
-  assert.ok(state.windows.scene.w > 0);
-  assert.equal(state.windows.scene.z, 1);
-  assert.ok(state.windows.status.x >= 0);
-  assert.ok(state.windows.log.x + state.windows.log.w <= 2200);
+test('默认窗口：铺在世界里，场景最大', () => {
+  const state = defaultWindows(WORLD);
+  assert.equal(state.version, 4);
+  assert.ok(state.windows.scene.w > 2000);
+  assert.equal(state.windows.status.x, 24);
+  assert.ok(state.windows.log.x + state.windows.log.w <= WORLD.w);
 });
 
-test('normalize：删掉未知窗口、夹住过小尺寸', () => {
-  const state = normalizeWindows({
-    version: 3,
-    z: 20,
-    windows: {
-      status: { x: -999, y: 20, w: 10, h: 10, min: true, vis: false },
-      ghost: { x: 0, y: 0, w: 100, h: 100 },
-    },
+test('normalize：版本不匹配丢弃旧坐标；未知 id 忽略', () => {
+  const stale = normalizeWindows({ version: 0, windows: { status: { x: 1, y: 2, w: 300, h: 300 } } }, SIZE);
+  assert.equal(stale.windows.status.x, 24);
+
+  const fresh = normalizeWindows({
+    version: 4,
+    camera: { x: -100, y: -80, zoom: 1.25 },
+    windows: { status: { x: 40, y: 50, w: 300, h: 300, min: true, vis: false }, ghost: { x: 0, y: 0, w: 10, h: 10 } },
   }, SIZE);
 
-  assert.equal(state.windows.ghost, undefined);
-  assert.equal(state.windows.status.w, 120);
-  assert.equal(state.windows.status.min, true);
-  assert.equal(state.windows.status.vis, false);
-  assert.equal(state.z, 20);
+  assert.equal(fresh.windows.ghost, undefined);
+  assert.equal(fresh.windows.status.x, 40);
+  assert.equal(fresh.windows.status.min, true);
+  assert.equal(fresh.windows.status.vis, false);
+  assert.deepEqual(fresh.camera, { x: -100, y: -80, zoom: 1.25 });
 });
 
-test('raise：激活窗口 z 变大', () => {
-  let state = defaultWindows(SIZE);
-  state = raiseWindow(state, 'status');
-  const z = state.windows.status.z;
-  assert.ok(z > state.windows.choices.z);
+test('raise：激活窗口 z 最大', () => {
+  const state = raiseWindow(defaultWindows(WORLD), 'status');
+  const maxZ = Math.max(...Object.values(state.windows).map((win) => win.z));
+  assert.equal(state.windows.status.z, maxZ);
 });
 
-test('move：移动后可夹回屏幕内', () => {
-  let state = defaultWindows(SIZE);
+test('move / resize / clamp：限制在世界内', () => {
+  let state = defaultWindows(WORLD);
   state = moveWindow(state, 'status', -500, -500);
-  state = clampWindows(state, SIZE);
-  assert.ok(state.windows.status.x >= 0);
-  assert.ok(state.windows.status.y >= 0);
+  state = resizeWindow(state, 'status', 10, 10);
+  state = clampWindows(state);
+
+  assert.equal(state.windows.status.x, 0);
+  assert.equal(state.windows.status.y, 0);
+  assert.equal(state.windows.status.w, 160);
+  assert.equal(state.windows.status.h, 60);
 });
 
-test('toggle：最小化与显示可来回切换', () => {
-  let state = defaultWindows(SIZE);
+test('toggle：最小化与显隐', () => {
+  let state = defaultWindows(WORLD);
   state = toggleMin(state, 'log');
   assert.equal(state.windows.log.min, true);
-  state = toggleMin(state, 'log');
-  assert.equal(state.windows.log.min, false);
-
   state = toggleVis(state, 'bag');
   assert.equal(state.windows.bag.vis, false);
   state = toggleVis(state, 'bag');
   assert.equal(state.windows.bag.vis, true);
 });
 
-test('normalize：版本不匹配时丢弃旧坐标', () => {
-  const state = normalizeWindows({ version: 0, windows: { status: { x: 1, y: 2, w: 300, h: 300 } } }, SIZE);
-  assert.equal(state.windows.status.x, 12);
-  assert.equal(state.windows.status.y, 12);
-});
+test('相机：夹在世界内，滚轮以鼠标为中心缩放', () => {
+  const view = { w: 1440, h: 900 };
 
+  const clamped = clampCamera({ x: -999999, y: 999999, zoom: 1 }, view);
+  assert.ok(clamped.x >= view.w - WORLD.w);
+  assert.ok(clamped.y <= 0);
+
+  const zoomed = zoomAt({ x: -100, y: -50, zoom: 1 }, view, 700, 400, 1.2);
+  assert.ok(zoomed.zoom > 1);
+  // 鼠标下的世界点保持不动
+  const worldX = (700 - -100) / 1;
+  const afterX = (700 - zoomed.x) / zoomed.zoom;
+  assert.ok(Math.abs(worldX - afterX) < 1);
+});
