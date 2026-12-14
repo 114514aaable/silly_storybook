@@ -1621,7 +1621,20 @@
       held.delete(event.key.toLowerCase());
     });
 
-    window.addEventListener('blur', () => held.clear());
+    window.addEventListener('blur', () => {
+      held.clear();
+      document.body.classList.remove('alt-select');
+    });
+
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'Alt') {
+        event.preventDefault();
+        document.body.classList.add('alt-select');
+      }
+    });
+    window.addEventListener('keyup', (event) => {
+      if (event.key === 'Alt') document.body.classList.remove('alt-select');
+    });
 
     // 滚轮缩放（以鼠标为中心）
     screen.addEventListener('wheel', (event) => {
