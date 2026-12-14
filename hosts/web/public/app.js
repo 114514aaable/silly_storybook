@@ -1291,6 +1291,18 @@
       el.appendChild(grip);
     }
 
+    if (!el.querySelector(':scope > .win-body')) {
+      const body = document.createElement('div');
+      body.className = 'win-body';
+      for (const child of [...el.children]) {
+        if (child.classList.contains('win-bar')) continue;
+        if (child.classList.contains('win-resize')) continue;
+        if (child.classList.contains('panel-head')) continue;
+        body.appendChild(child);
+      }
+      el.appendChild(body);
+    }
+
     return bar;
   }
 

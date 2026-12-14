@@ -1480,3 +1480,26 @@ body.alt-select .panel-head, body.alt-select .panel-head * { user-select: none !
   margin: 0;
   padding: 4px 12px;
 }
+/* ---------------------------------------------------------------- 窗口框 / 内容体分离 */
+
+.win { padding: 0 !important; }
+
+.win > .win-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  overflow: auto;
+  padding: 12px 14px;
+}
+
+/* 场景：内容保留原来的 26/30 内边距，标题栏贴边 */
+.win.scene > .win-bar { margin: 0; padding: 4px 8px 4px 12px; }
+.win.scene > .win-body { padding: 26px 30px; overflow: hidden; }
+
+/* 记录：内容体不加边距，由里面的对话区自己滚动 */
+.win.dialogue > .win-body { padding: 0; overflow: hidden; display: flex; }
+.win.dialogue > .win-body > .dialogue-inner { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 10px 14px; }
+
+/* 旧 hack 覆盖 */
+.win.panel > :not(.win-bar):not(.win-resize) { padding: 0; }
+.win.panel > .win-body { padding: 12px 14px; }
