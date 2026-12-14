@@ -1503,3 +1503,18 @@ body.alt-select .panel-head, body.alt-select .panel-head * { user-select: none !
 /* 旧 hack 覆盖 */
 .win.panel > :not(.win-bar):not(.win-resize) { padding: 0; }
 .win.panel > .win-body { padding: 12px 14px; }
+
+/* 场景内：文字描述位置，不再绝对定位 */
+.npc-row {
+  position: static;
+  inset: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 18px 0;
+  pointer-events: auto;
+}
+.npc-row .npc { position: static; transform: none; width: 210px; }
+.npc-row .npc-prop { position: static; transform: none; display: inline-block; margin: 2px 8px 0 0; }
+.npc-at { display: block; font-size: 11px; color: var(--ink-faint); margin: 2px 0 4px; }

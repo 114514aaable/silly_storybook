@@ -22,9 +22,9 @@ export const CANON = {
         cellarOpen: { label: '地窖锁', type: 'bool', initial: false, widget: 'square' },
       },
       props: [
-        { id: 'prop.counter', name: '吧台', x: 0.5, y: 0.62 },
-        { id: 'prop.lamp', name: '吊灯', x: 0.55, y: 0.16 },
-        { id: 'prop.mug', name: '杯子', x: 0.44, y: 0.55 },
+        { id: 'prop.counter', name: '吧台' },
+        { id: 'prop.lamp', name: '吊灯' },
+        { id: 'prop.mug', name: '杯子' },
       ],
     },
     'tavern.corner': {
@@ -41,12 +41,12 @@ export const CANON = {
         relation: { label: '关系', type: 'number', min: -5, max: 5, initial: 0, widget: 'bar' },
         keyLent: { label: '钥匙', type: 'bool', initial: false, widget: 'square' },
       },
-      placement: { x: 0.72, y: 0.38 },
+      placement: { at: '吧台后' },
     },
     'npc.salt_merchant': {
       name: '灰袍客人',
       detail: '坐在靠窗那张桌子上，面前的杯子没动过',
-      placement: { x: 0.24, y: 0.52 },
+      placement: { at: '靠窗的桌边' },
     },
   },
 

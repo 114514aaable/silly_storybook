@@ -34,7 +34,7 @@ function describeScene(scene) {
   if (scene.title) lines.push('地点：' + scene.title);
   if (scene.zone) lines.push('区域：' + scene.zone);
   if (Array.isArray(scene.entities) && scene.entities.length > 0) {
-    lines.push('在场：' + scene.entities.map((entity) => `${entity.name}(${entity.id})`).join('、'));
+    lines.push('在场：' + scene.entities.map((entity) => `${entity.name}(${entity.id})${entity.at ? '，' + entity.at : ''}`).join('、'));
   }
   if (scene.description) lines.push('场景描述：' + scene.description);
   if (Array.isArray(scene.actions) && scene.actions.length > 0) {

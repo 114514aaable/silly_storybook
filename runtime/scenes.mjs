@@ -133,20 +133,15 @@ export function buildScenePacket({ node, state, canon }) {
       const npc = canon.npcs[id];
       const entity = { id, name: npc.name, kind: 'npc' };
       if (npc.detail) entity.detail = npc.detail;
-      if (npc.placement) {
-        entity.x = npc.placement.x;
-        entity.y = npc.placement.y;
-      }
+      if (npc.placement?.at) entity.at = npc.placement.at;
       return entity;
     });
 
-  const props = (canon.locations[locationId]?.props ?? []).map((prop) => ({
-    id: prop.id,
-    name: prop.name,
-    kind: 'object',
-    x: prop.x,
-    y: prop.y,
-  }));
+  const props = (canon.locations[locationId]?.props ?? []).map((prop) => {
+    const entity = { id: prop.id, name: prop.name, kind: 'object', role: 'prop' };
+    if (prop.at) entity.at = prop.at;
+    return entity;
+  });
 
   const activities = (node.activities ?? []).map((activity) => ({ id: activity.id, label: activity.label }));
 

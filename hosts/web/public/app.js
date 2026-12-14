@@ -642,17 +642,17 @@
 
         return `<span class="npc-slot">${esc(slot.label)} ${esc(text)}</span>`;
       }).join('');
-      const style = typeof entity.x === 'number' ? ` style="left:${entity.x * 100}%;top:${entity.y * 100}%"` : '';
-
-      if (entity.kind === 'object') {
-        return `<span class="npc-prop"${style}>${esc(entity.name)}</span>`;
+      if (entity.role === 'prop' || entity.kind === 'object') {
+        const where = entity.at ? ' · ' + entity.at : '';
+        return `<span class="npc-prop">${esc(entity.name)}${esc(where)}</span>`;
       }
 
       return `
-        <div class="npc"${style}>
+        <div class="npc">
           <span class="npc-avatar" style="background:${esc(look.color)}">${esc(look.initial)}</span>
           <span>
-            <span class="npc-name">${esc(entity.name)}</span><br>
+            <span class="npc-name">${esc(entity.name)}</span>
+            <span class="npc-at">${entity.at ? '在' + esc(entity.at) : ''}</span><br>
             <span class="npc-detail">${esc(entity.detail ?? '')}</span>
             <span class="npc-slots">${slotHtml}</span>
           </span>
