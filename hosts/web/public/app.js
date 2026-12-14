@@ -1306,17 +1306,6 @@
     return bar;
   }
 
-  function debugDrag(text) {
-    let node = document.getElementById('dragDebug');
-    if (!node) {
-      node = document.createElement('div');
-      node.id = 'dragDebug';
-      node.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;font:11px monospace;color:#ffd479;background:rgba(0,0,0,.75);padding:4px 8px;white-space:pre;max-width:60vw;';
-      document.body.appendChild(node);
-    }
-    node.textContent = text;
-  }
-
   function installWindowDrag() {
     for (const id of winCore.WINDOW_IDS) {
       const el = winEl(id);
@@ -1478,62 +1467,6 @@
       saveCameraConfig(next);
       applyCameraInputs(next);
     });
-  }
-
-  // ------------------------------------------------------------ 独立测试窗口（验证拖动机制）
-
-  function installTestWindow() {
-    if (document.getElementById('btnTestWindow')) return;
-
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.id = 'btnTestWindow';
-    button.className = 'panel-manager-btn';
-    button.style.right = '72px';
-    button.textContent = '测试窗';
-    button.addEventListener('click', () => {
-      let win = document.getElementById('testWindow');
-      if (win) {
-        win.remove();
-        return;
-      }
-
-      win = document.createElement('div');
-      win.id = 'testWindow';
-      win.style.cssText = 'position:fixed;left:180px;top:140px;width:360px;height:240px;z-index:9990;background:#101821;border:1px solid #3b5a78;box-shadow:0 12px 40px rgba(0,0,0,.6);display:flex;flex-direction:column;font:14px "Microsoft YaHei",sans-serif;color:#dfe8f3;';
-
-      const bar = document.createElement('div');
-      bar.id = 'testWindowBar';
-      bar.style.cssText = 'height:36px;flex:0 0 auto;display:flex;align-items:center;padding:0 12px;background:#16222f;border-bottom:1px solid #2a3d52;cursor:move;user-select:none;-webkit-user-select:none;';
-      bar.textContent = '测试窗口（拖我）';
-      win.appendChild(bar);
-
-      const body = document.createElement('div');
-      body.style.cssText = 'flex:1 1 auto;padding:12px;';
-      body.textContent = '这个窗口用独立拖动逻辑，与窗口系统无关。';
-      win.appendChild(body);
-
-      let drag = null;
-      bar.addEventListener('pointerdown', (event) => {
-        if (event.button !== 0) return;
-        event.preventDefault();
-        const rect = win.getBoundingClientRect();
-        drag = { dx: event.clientX - rect.left, dy: event.clientY - rect.top };
-        bar.setPointerCapture?.(event.pointerId);
-      });
-      bar.addEventListener('pointermove', (event) => {
-        if (!drag) return;
-        win.style.left = (event.clientX - drag.dx) + 'px';
-        win.style.top = (event.clientY - drag.dy) + 'px';
-      });
-      const end = () => { drag = null; };
-      bar.addEventListener('pointerup', end);
-      bar.addEventListener('pointercancel', end);
-
-      document.body.appendChild(win);
-    });
-
-    document.body.appendChild(button);
   }
 
   async function initDock() {
@@ -1758,8 +1691,6 @@
     document.addEventListener('click', closeWinManager);
 
     bindCameraSettings(() => cameraConfig, (next) => Object.assign(cameraConfig, next));
-
-    installTestWindow();
 
     applyWindows();
   }
