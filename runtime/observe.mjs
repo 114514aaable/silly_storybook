@@ -5,6 +5,7 @@
  */
 
 import { chatText } from './llm.mjs';
+import { describePositions } from './positions.mjs';
 
 const SYSTEM = [
   '你在一个叙事场景里，替玩家做一次"观察"。',
@@ -20,7 +21,7 @@ export async function observeScene({ config, scene = {}, inventory = [] }) {
   if (scene.zone) lines.push('区域：' + scene.zone);
   if (scene.description) lines.push('描述：' + scene.description);
   if (Array.isArray(scene.entities) && scene.entities.length > 0) {
-    lines.push('在场：' + scene.entities.map((entity) => `${entity.name}(${entity.id})`).join('、'));
+    lines.push('在场：' + describePositions(scene.entities));
   }
   if (Array.isArray(scene.actions) && scene.actions.length > 0) {
     lines.push('可以做的事：' + scene.actions.map((action) => action.label).join('、'));

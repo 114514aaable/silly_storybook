@@ -6,6 +6,7 @@
  */
 
 import { chatJson } from './llm.mjs';
+import { describePositions } from './positions.mjs';
 
 const SYSTEM = [
   '你在给叙事游戏生成"接下来可以做什么"的选项。',
@@ -60,7 +61,7 @@ export async function suggestOptions({
     scene.zone ? '区域：' + scene.zone : '',
     scene.description ? '描述：' + scene.description : '',
     Array.isArray(scene.entities) && scene.entities.length > 0
-      ? '在场：' + scene.entities.map((entity) => entity.name).join('、')
+      ? '在场：' + describePositions(scene.entities)
       : '',
   ].filter(Boolean).join('\n');
 

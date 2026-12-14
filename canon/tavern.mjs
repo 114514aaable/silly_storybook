@@ -22,9 +22,9 @@ export const CANON = {
         cellarOpen: { label: '地窖锁', type: 'bool', initial: false, widget: 'square' },
       },
       props: [
-        { id: 'prop.counter', name: '吧台' },
-        { id: 'prop.lamp', name: '吊灯' },
-        { id: 'prop.mug', name: '杯子' },
+        { id: 'prop.counter', name: '吧台', at: '屋子中央' },
+        { id: 'prop.lamp', name: '吊灯', at: '头顶' },
+        { id: 'prop.mug', name: '杯子', at: '吧台边上' },
       ],
     },
     'tavern.corner': {

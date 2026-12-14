@@ -659,7 +659,7 @@
             </span>
           </div>`);
       } else {
-        const where = entity.at ? ' · ' + entity.at : '';
+        const where = entity.at ? '；' + entity.at : '';
         leftItems.push(`<span class="npc-prop">${esc(entity.name)}${esc(where)}</span>`);
       }
     }

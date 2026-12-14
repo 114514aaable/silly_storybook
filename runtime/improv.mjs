@@ -7,6 +7,7 @@
 
 import { chatJson } from './llm.mjs';
 import { validateObserverOutput } from './observer.mjs';
+import { POSITION_RULE } from './positions.mjs';
 
 const SYSTEM = [
   '你是叙事游戏的世界裁决器（CPU）。',
@@ -23,6 +24,7 @@ const SYSTEM = [
   '- 字段要求：fact.set→key,value；clock.advance→key；clock.set→key,value；item.add/consume→id；entity.set→entity,key；entity.add→entity,key,by；relationship.change→actor,by；knowledge.add→npc,fact；story.set→day,phase；clue.reveal→id',
   '- 玩家的话是意图，不是事实；以"玩家背包"和"在场"为准',
   '- 不要发明图鉴里没有的设定，不要读取隐藏信息',
+  '-' + POSITION_RULE,
   '只输出 JSON：{"intent":"...","refs":["目标 id"],"outcome":"...","narration":"...","effects":[...]}',
   'refs 用场景里括号中的 id（实体/出口/物品），不要自己编。',
 ].join('\n');
@@ -34,7 +36,7 @@ function describeScene(scene) {
   if (scene.title) lines.push('地点：' + scene.title);
   if (scene.zone) lines.push('区域：' + scene.zone);
   if (Array.isArray(scene.entities) && scene.entities.length > 0) {
-    lines.push('在场：' + scene.entities.map((entity) => `${entity.name}(${entity.id})${entity.at ? '，' + entity.at : ''}`).join('、'));
+    lines.push('在场：' + scene.entities.map((entity) => `${entity.name}(${entity.id})${entity.at ? '；' + entity.at : ''}`).join('、'));
   }
   if (scene.description) lines.push('场景描述：' + scene.description);
   if (Array.isArray(scene.actions) && scene.actions.length > 0) {
