@@ -19,32 +19,35 @@ export const WINDOW_TITLES = {
   settings: '设置',
 };
 
-export const WINDOW_VERSION = 2;
+export const WINDOW_VERSION = 3;
 
 export const DESK = { w: 2200, h: 1400 };
 
-/** 默认摆位：桌面很大，窗口散开摆，中间留出场景。 */
-export function defaultWindows(size = DESK) {
-  const deskW = size.w ?? DESK.w;
-  const deskH = size.h ?? DESK.h;
-  const gap = 20;
-  const leftW = 300;
-  const rightW = 420;
+/** 默认摆位：按视口比例算，窗口坐标是真实像素。 */
+export function defaultWindows(size = { w: 1440, h: 900 }) {
+  const w = Math.max(640, size.w);
+  const h = Math.max(480, size.h);
+  const gap = 12;
+  const leftW = Math.max(180, Math.min(300, Math.round(w * 0.2)));
+  const rightW = Math.max(280, Math.min(440, Math.round(w * 0.3)));
+  const sceneX = leftW + gap * 2;
+  const sceneW = Math.max(240, w - sceneX - rightW - gap);
+  const rightX = w - rightW - gap;
 
   return {
     version: WINDOW_VERSION,
     pan: { x: 0, y: 0 },
     zoom: 1,
     windows: {
-      scene: { x: 360, y: 20, w: deskW - 360 - rightW - gap * 2, h: deskH - 40, z: 1, min: false, vis: true },
+      scene: { x: sceneX, y: gap, w: sceneW, h: Math.max(200, h - gap * 2), z: 1, min: false, vis: true },
 
-      status: { x: gap, y: 20, w: leftW, h: 300, z: 3, min: false, vis: true },
-      info: { x: gap, y: 340, w: leftW, h: 360, z: 3, min: false, vis: true },
-      bag: { x: gap, y: 720, w: leftW, h: 220, z: 4, min: false, vis: true },
+      status: { x: gap, y: gap, w: leftW, h: Math.round(h * 0.34), z: 3, min: false, vis: true },
+      info: { x: gap, y: gap + Math.round(h * 0.34) + gap, w: leftW, h: Math.round(h * 0.34), z: 3, min: false, vis: true },
+      bag: { x: gap, y: h - Math.round(h * 0.2) - gap, w: leftW, h: Math.round(h * 0.2), z: 3, min: false, vis: true },
 
-      log: { x: deskW - rightW - gap, y: 20, w: rightW, h: 380, z: 4, min: false, vis: true },
-      choices: { x: deskW - rightW - gap, y: 420, w: rightW, h: 420, z: 4, min: false, vis: true },
-      settings: { x: deskW - rightW - gap, y: 860, w: rightW, h: 240, z: 5, min: false, vis: true },
+      log: { x: rightX, y: gap, w: rightW, h: Math.round(h * 0.34), z: 4, min: false, vis: true },
+      choices: { x: rightX, y: gap + Math.round(h * 0.34) + gap, w: rightW, h: Math.round(h * 0.4), z: 4, min: false, vis: true },
+      settings: { x: rightX, y: h - Math.round(h * 0.2) - gap, w: rightW, h: Math.round(h * 0.2), z: 4, min: false, vis: true },
     },
   };
 }

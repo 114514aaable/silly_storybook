@@ -39,15 +39,13 @@
   const STAGE = { width: 1440, height: 900 };
 
   function fitStage() {
-    const app = document.getElementById('app');
-    if (!app) return;
-    const scale = Math.min(1, window.innerWidth / STAGE.width, window.innerHeight / STAGE.height);
-    app.style.width = `${STAGE.width}px`;
-    app.style.height = `${STAGE.height}px`;
-    app.style.transformOrigin = 'top left';
-    app.style.transform = `scale(${scale})`;
-    app.style.left = `${Math.max(0, (window.innerWidth - STAGE.width * scale) / 2)}px`;
-    app.style.top = `${Math.max(0, (window.innerHeight - STAGE.height * scale) / 2)}px`;
+    // 背景与整屏跟随窗口；窗口坐标用真实像素，不再缩放画布
+    const app = document.querySelector('.app');
+    app.style.width = '100%';
+    app.style.height = '100%';
+    app.style.transform = 'none';
+    app.style.left = '0';
+    app.style.top = '0';
   }
 
   window.addEventListener('resize', fitStage);
@@ -1120,17 +1118,14 @@
 
   // ------------------------------------------------------------ 浮动窗口（MDI）
 
-  const WIN_KEY = 'storybook.windows.v4';
+  const WIN_KEY = 'storybook.windows.v5';
   let winCore = null;
   let wins = null;
   let winReady = false;
   let winDrag = null;
 
   function screenSize() {
-    // 游戏界面可能还没显示，量固定画布（1440×900），不要量隐藏元素
-    const rect = document.querySelector('.app').getBoundingClientRect();
-    const w = Math.round(rect.width / (rect.width / 1440 || 1));
-    return { w: 1440, h: 900 };
+    return { w: window.innerWidth, h: window.innerHeight };
   }
 
   function loadWins() {
@@ -1268,7 +1263,7 @@
       applyWindows();
 
       const appRect = document.querySelector('.app').getBoundingClientRect();
-      const scale = ((appRect.width / 1440) || 1) * (wins.zoom || 1);
+      const scale = 1;
       const origin = { x: wins.windows[id].x, y: wins.windows[id].y };
       const startX = event.clientX;
       const startY = event.clientY;
@@ -1281,7 +1276,7 @@
         const dx = (moveEvent.clientX - startX) / scale;
         const dy = (moveEvent.clientY - startY) / scale;
         wins = winCore.moveWindow(wins, id, origin.x + dx, origin.y + dy);
-        wins = winCore.clampWindows(wins, winCore.DESK);
+        wins = winCore.clampWindows(wins, screenSize());
         applyWindows();
       };
 
@@ -1373,31 +1368,6 @@
     }
   }
 
-  function clampPan(pan) {
-    const appRect = document.querySelector('.app').getBoundingClientRect();
-    const scale = (appRect.width / 1440) || 1;
-    const viewW = appRect.width / scale;
-    const viewH = appRect.height / scale;
-    const zoom = wins.zoom || 1;
-    const deskW = winCore.DESK.w * zoom;
-    const deskH = winCore.DESK.h * zoom;
-
-    const minX = Math.min(0, viewW - deskW);
-    const minY = Math.min(0, viewH - deskH);
-
-    return {
-      x: Math.min(0, Math.max(minX, pan.x)),
-      y: Math.min(0, Math.max(minY, pan.y)),
-    };
-  }
-
-  function applyDeskTransform() {
-    const desk = $('desk');
-    if (!desk) return;
-    const zoom = wins.zoom || 1;
-    desk.style.transform = 'translate(' + wins.pan.x + 'px,' + wins.pan.y + 'px) scale(' + zoom + ')';
-  }
-
   async function initDock() {
     if (winReady) return;
     winReady = true;
@@ -1418,81 +1388,20 @@
       zone.remove();
     }
 
-    // 桌面：比视口大，整体可平移
-    let desk = $('desk');
-    if (!desk) {
-      desk = document.createElement('div');
-      desk.id = 'desk';
-      desk.className = 'desk';
-      screen.appendChild(desk);
-    }
-    desk.style.width = winCore.DESK.w + 'px';
-    desk.style.height = winCore.DESK.h + 'px';
-
-    const panels = [...screen.querySelectorAll(':scope > [data-dock]')];
-    for (const panel of panels) desk.appendChild(panel);
-
-    wins = winCore.normalizeWindows(loadWins(), winCore.DESK);
-    wins.pan = clampPan(wins.pan);
+    wins = winCore.normalizeWindows(loadWins(), screenSize());
 
     for (const id of winCore.WINDOW_IDS) {
       const el = winEl(id);
       if (!el) continue;
+      const bar = ensureChrome(el, id);
+      bindDrag(el, id, bar);
       if (id !== 'scene') {
-        const bar = ensureChrome(el, id);
-        bindDrag(el, id, bar);
         el.addEventListener('pointerdown', () => {
           wins = winCore.raiseWindow(wins, id);
           applyWindows();
         });
-      } else {
-        const bar = ensureChrome(el, id);
-        bindDrag(el, id, bar);
       }
     }
-
-    // 拖空白平移桌面
-    let panDrag = null;
-    desk.addEventListener('pointerdown', (event) => {
-      if (event.target !== desk) return;
-      event.preventDefault();
-      panDrag = {
-        startX: event.clientX,
-        startY: event.clientY,
-        origin: { ...wins.pan },
-      };
-      document.body.classList.add('is-panning');
-    });
-
-    window.addEventListener('pointermove', (event) => {
-      if (!panDrag) return;
-      const appRect = document.querySelector('.app').getBoundingClientRect();
-      const scale = (appRect.width / 1440) || 1;
-      wins.pan = clampPan({
-        x: panDrag.origin.x + (event.clientX - panDrag.startX) / scale,
-        y: panDrag.origin.y + (event.clientY - panDrag.startY) / scale,
-      });
-      applyDeskTransform();
-    });
-
-    window.addEventListener('pointerup', () => {
-      if (!panDrag) return;
-      panDrag = null;
-      document.body.classList.remove('is-panning');
-      saveWins();
-    });
-
-    window.addEventListener('keydown', (event) => {
-      const step = 90;
-      const moves = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
-      if (!moves[event.key]) return;
-      if (event.target && /INPUT|TEXTAREA/.test(event.target.tagName)) return;
-      event.preventDefault();
-      const [dx, dy] = moves[event.key];
-      wins.pan = clampPan({ x: wins.pan.x + dx, y: wins.pan.y + dy });
-      applyDeskTransform();
-      saveWins();
-    });
 
     let button = document.getElementById('btnPanelManager');
     if (!button) {
@@ -1510,8 +1419,12 @@
 
     document.addEventListener('click', closeWinManager);
 
+    window.addEventListener('resize', () => {
+      wins = winCore.clampWindows(wins, screenSize());
+      applyWindows();
+    });
+
     applyWindows();
-    applyDeskTransform();
   }
 
   function bind() {
