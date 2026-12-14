@@ -1118,7 +1118,7 @@
 
   // ------------------------------------------------------------ 浮动窗口（MDI）
 
-  const WIN_KEY = 'storybook.windows.v6';
+  const WIN_KEY = 'storybook.windows.v7';
   let winCore = null;
   let wins = null;
   let winReady = false;
@@ -1287,7 +1287,6 @@
         const dx = (moveEvent.clientX - startX) / zoom;
         const dy = (moveEvent.clientY - startY) / zoom;
         wins = winCore.moveWindow(wins, id, origin.x + dx, origin.y + dy);
-        wins = winCore.clampWindows(wins);
         applyWindows();
       };
 
@@ -1498,7 +1497,6 @@
     });
 
     window.addEventListener('resize', () => {
-      wins = winCore.clampWindows(wins);
       wins.camera = winCore.clampCamera(wins.camera);
       applyWindows();
     });

@@ -33,7 +33,7 @@ export function defaultWindows(size = WORLD) {
     version: WINDOW_VERSION,
     camera: { x: 0, y: 0, zoom: 1 },
     windows: {
-      scene: { x: 400, y: 40, w: w - 400 - rightW - gap * 2, h: h - 80, z: 1, min: false, vis: true },
+      scene: { x: 420, y: 40, w: 980, h: 760, z: 1, min: false, vis: true },
 
       status: { x: gap, y: 40, w: leftW, h: 380, z: 3, min: false, vis: true },
       info: { x: gap, y: 440, w: leftW, h: 440, z: 3, min: false, vis: true },
@@ -139,10 +139,11 @@ export function toggleVis(state, id) {
 export function clampWindows(state) {
   const next = cloneWindows(state);
   for (const win of Object.values(next.windows)) {
-    win.w = Math.min(Math.max(160, win.w), WORLD.w);
-    win.h = Math.min(Math.max(60, win.h), WORLD.h);
-    win.x = Math.min(Math.max(0, win.x), WORLD.w - 120);
-    win.y = Math.min(Math.max(0, win.y), WORLD.h - 60);
+    // 只保证尺寸有效，不限制位置（世界无限）
+    win.w = Math.max(160, Number.isFinite(win.w) ? win.w : 320);
+    win.h = Math.max(60, Number.isFinite(win.h) ? win.h : 200);
+    win.x = Number.isFinite(win.x) ? Math.round(win.x) : 0;
+    win.y = Number.isFinite(win.y) ? Math.round(win.y) : 0;
   }
   return next;
 }

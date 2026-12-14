@@ -20,7 +20,7 @@ const SIZE = { w: 1440, h: 900 };
 test('默认窗口：铺在世界里，场景最大', () => {
   const state = defaultWindows(WORLD);
   assert.equal(state.version, 4);
-  assert.ok(state.windows.scene.w > 2000);
+  assert.ok(state.windows.scene.w > 500);
   assert.equal(state.windows.status.x, 24);
   assert.ok(state.windows.log.x + state.windows.log.w <= WORLD.w);
 });
@@ -54,8 +54,9 @@ test('move / resize / clamp：限制在世界内', () => {
   state = resizeWindow(state, 'status', 10, 10);
   state = clampWindows(state);
 
-  assert.equal(state.windows.status.x, 0);
-  assert.equal(state.windows.status.y, 0);
+  // 位置不再限制（世界无限），只保证尺寸有效
+  assert.equal(state.windows.status.x, -500);
+  assert.equal(state.windows.status.y, -500);
   assert.equal(state.windows.status.w, 160);
   assert.equal(state.windows.status.h, 60);
 });
