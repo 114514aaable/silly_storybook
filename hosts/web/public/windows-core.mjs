@@ -1,51 +1,26 @@
-/**
- * 世界 + 相机：窗口是这个世界里的"建筑"，相机负责平移缩放。
- *
- *   world    世界尺寸（比视口大）
- *   camera   { x, y, zoom }，x/y 为世界坐标平移到视口左上角的位置
- *   windows  每个窗口在世界坐标里的 rect / z / min / vis
- */
+import { builtinWindows } from './window-registry.mjs';
+
+const REGISTRY = builtinWindows();
 
 export const WORLD = { w: 4200, h: 3000 };
 
-export const WINDOW_IDS = ['scene', 'status', 'info', 'log', 'bag', 'choices', 'settings', 'codex'];
+export const WINDOW_IDS = REGISTRY.ids;
 
-export const WINDOW_TITLES = {
-  scene: '场景',
-  status: '状态',
-  info: '游戏内选项',
-  log: '记录',
-  bag: '物品栏',
-  choices: '选项',
-  settings: '设置',
-  codex: '图鉴',
-};
+export const WINDOW_TITLES = REGISTRY.titles;
+
+export const WINDOW_ICONS = REGISTRY.icons;
 
 export const WINDOW_VERSION = 4;
 
-export function defaultWindows(size = WORLD) {
-  const w = size.w ?? WORLD.w;
-  const h = size.h ?? WORLD.h;
-  const gap = 24;
-  const leftW = 340;
-  const rightW = 460;
-
+/** 默认摆位直接来自注册表。 */
+export function defaultWindows() {
   return {
     version: WINDOW_VERSION,
     camera: { x: 0, y: 0, zoom: 1 },
-    windows: {
-      scene: { x: 420, y: 40, w: 980, h: 760, z: 1, min: false, vis: true },
-
-      status: { x: gap, y: 40, w: leftW, h: 380, z: 3, min: false, vis: true },
-      info: { x: gap, y: 440, w: leftW, h: 440, z: 3, min: false, vis: true },
-      bag: { x: gap, y: 900, w: leftW, h: 300, z: 3, min: false, vis: true },
-
-      log: { x: w - rightW - gap, y: 40, w: rightW, h: 460, z: 4, min: false, vis: true },
-      choices: { x: w - rightW - gap, y: 520, w: rightW, h: 520, z: 4, min: false, vis: true },
-      settings: { x: w - rightW - gap, y: 1060, w: rightW, h: 320, z: 4, min: false, vis: true },
-
-      codex: { x: 640, y: 120, w: 800, h: 620, z: 6, min: false, vis: false },
-    },
+    windows: Object.fromEntries(REGISTRY.list.map((def) => [
+      def.id,
+      { ...def.defaultRect, z: def.z, min: def.defaultMin, vis: def.defaultVisible },
+    ])),
   };
 }
 

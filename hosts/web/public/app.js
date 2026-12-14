@@ -1189,17 +1189,24 @@
   }
 
   function ensureChrome(el, id) {
+    const icon = winCore.WINDOW_ICONS?.[id] ?? '▫';
     let bar = el.querySelector(':scope > .win-bar');
     if (!bar) {
       const head = el.querySelector(':scope > .panel-head');
       if (head) {
         bar = head;
         bar.classList.add('win-bar');
+        if (!bar.querySelector('.win-icon')) {
+          const mark = document.createElement('span');
+          mark.className = 'win-icon';
+          mark.textContent = icon;
+          bar.prepend(mark);
+        }
       } else {
         bar = document.createElement('div');
         bar.className = 'win-bar';
         const title = document.createElement('span');
-        title.textContent = winCore.WINDOW_TITLES[id];
+        title.textContent = icon + ' ' + winCore.WINDOW_TITLES[id];
         bar.appendChild(title);
         el.prepend(bar);
       }
