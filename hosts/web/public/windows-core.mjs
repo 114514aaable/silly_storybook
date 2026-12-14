@@ -160,41 +160,33 @@ export function worldBounds(state, pad = 240) {
   return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
 }
 
-/** 相机夹在内容包围盒内。 */
-export function clampCamera(camera, view = { w: 1200, h: 800 }, bounds = null) {
-  const box = bounds ?? { x: 0, y: 0, w: WORLD.w, h: WORLD.h };
-  const zoom = Math.max(0.2, Math.min(2, camera.zoom ?? 1));
-
-  const minX = Math.min(box.x, view.w - (box.x + box.w) * zoom);
-  const maxX = Math.max(box.x, view.w - (box.x + box.w) * zoom);
-  const minY = Math.min(box.y, view.h - (box.y + box.h) * zoom);
-  const maxY = Math.max(box.y, view.h - (box.y + box.h) * zoom);
-
+/** 相机无边界：只限制缩放范围，位置自由。 */
+export function clampCamera(camera) {
   return {
-    zoom,
-    x: Math.min(maxX, Math.max(minX, camera.x ?? 0)),
-    y: Math.min(maxY, Math.max(minY, camera.y ?? 0)),
+    zoom: Math.max(0.2, Math.min(2, camera.zoom ?? 1)),
+    x: Math.round(camera.x ?? 0),
+    y: Math.round(camera.y ?? 0),
   };
 }
 
-/** 归位：缩放并居中，让所有窗口都进视野。 */
+/** 归位：把所有窗口收进视野。 */
 export function overviewCamera(state, view = { w: 1200, h: 800 }) {
   const box = worldBounds(state);
   const zoom = Math.max(0.2, Math.min(1, Math.min(view.w / box.w, view.h / box.h) * 0.94));
-  return clampCamera({
+  return {
     zoom,
-    x: view.w / 2 - (box.x + box.w / 2) * zoom,
-    y: view.h / 2 - (box.y + box.h / 2) * zoom,
-  }, view, box);
+    x: Math.round(view.w / 2 - (box.x + box.w / 2) * zoom),
+    y: Math.round(view.h / 2 - (box.y + box.h / 2) * zoom),
+  };
 }
 
 /** 以视口内一点为中心缩放。 */
-export function zoomAt(camera, view, clientX, clientY, factor, bounds = null) {
-  const zoom = Math.max(0.4, Math.min(2, (camera.zoom ?? 1) * factor));
+export function zoomAt(camera, view, clientX, clientY, factor) {
+  const zoom = Math.max(0.2, Math.min(2, (camera.zoom ?? 1) * factor));
   const k = zoom / (camera.zoom ?? 1);
-  return clampCamera({
+  return {
     zoom,
-    x: clientX - (clientX - camera.x) * k,
-    y: clientY - (clientY - camera.y) * k,
-  }, view, bounds);
+    x: Math.round(clientX - (clientX - (camera.x ?? 0)) * k),
+    y: Math.round(clientY - (clientY - (camera.y ?? 0)) * k),
+  };
 }

@@ -1157,10 +1157,6 @@
     const world = $('world');
     if (!world) return;
 
-    const box = boundsOf();
-    world.style.width = Math.max(box.x + box.w, 400) + 'px';
-    world.style.height = Math.max(box.y + box.h, 400) + 'px';
-
     const cam = wins.camera;
     world.style.transform = 'translate(' + cam.x + 'px,' + cam.y + 'px) scale(' + cam.zoom + ')';
   }
@@ -1422,7 +1418,7 @@
     }
 
     wins = winCore.normalizeWindows(loadWins(), viewportSize());
-    wins.camera = winCore.clampCamera(wins.camera, viewportSize(), winCore.worldBounds(wins));
+    wins.camera = winCore.clampCamera(wins.camera);
 
     for (const id of winCore.WINDOW_IDS) {
       const el = winEl(id);
@@ -1459,7 +1455,7 @@
       if (!move) return;
       event.preventDefault();
       const zoom = wins.camera.zoom || 1;
-      wins.camera = winCore.clampCamera({ ...wins.camera, x: wins.camera.x + move[0] / zoom, y: wins.camera.y + move[1] / zoom }, viewportSize(), boundsOf());
+      wins.camera = winCore.clampCamera({ ...wins.camera, x: wins.camera.x + move[0] / zoom, y: wins.camera.y + move[1] / zoom }, viewportSize());
       applyWindows();
       saveWins();
     });
@@ -1490,7 +1486,7 @@
         ...wins.camera,
         x: panDrag.origin.x + (event.clientX - panDrag.startX) / zoom,
         y: panDrag.origin.y + (event.clientY - panDrag.startY) / zoom,
-      }, viewportSize(), boundsOf());
+      }, viewportSize());
       applyWindows();
     });
 
@@ -1503,7 +1499,7 @@
 
     window.addEventListener('resize', () => {
       wins = winCore.clampWindows(wins);
-      wins.camera = winCore.clampCamera(wins.camera, viewportSize(), winCore.worldBounds(wins));
+      wins.camera = winCore.clampCamera(wins.camera);
       applyWindows();
     });
 

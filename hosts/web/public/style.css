@@ -1482,6 +1482,9 @@ body.is-panning, body.is-panning * { cursor: grabbing !important; }
   position: absolute;
   left: 0;
   top: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
   transform-origin: top left;
   background: transparent;
 }

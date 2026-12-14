@@ -70,12 +70,13 @@ test('toggle：最小化与显隐', () => {
   assert.equal(state.windows.bag.vis, true);
 });
 
-test('相机：夹在世界内，滚轮以鼠标为中心缩放', () => {
+test('相机：无边界，只限制缩放；滚轮以鼠标为中心', () => {
   const view = { w: 1440, h: 900 };
 
-  const clamped = clampCamera({ x: -999999, y: 999999, zoom: 1 }, view);
-  assert.ok(clamped.x >= view.w - WORLD.w);
-  assert.ok(clamped.y <= 0);
+  const clamped = clampCamera({ x: -999999, y: 999999, zoom: 5 });
+  assert.equal(clamped.zoom, 2);
+  assert.equal(clamped.x, -999999);
+  assert.equal(clamped.y, 999999);
 
   const zoomed = zoomAt({ x: -100, y: -50, zoom: 1 }, view, 700, 400, 1.2);
   assert.ok(zoomed.zoom > 1);
