@@ -504,7 +504,7 @@ export function createServer(options = {}) {
             description: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.description ?? '',
             entities: (runtime.view.scene?.entities ?? []).map((entity) => ({ id: entity.id, name: entity.name, at: entity.at, kind: entity.kind })),
           },
-          actions: runtime.choices.filter((choice) => choice.kind !== 'talk').map((choice) => ({ id: choice.id, label: choice.label })),
+          actions: [],
           inventory,
           recent: runtime.state.transcript.slice(-3).map((entry) => entry.text),
         });
@@ -555,7 +555,7 @@ export function createServer(options = {}) {
             description: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.description ?? '',
             entities: (runtime.view.scene?.entities ?? []).map((entity) => ({ id: entity.id, name: entity.name, at: entity.at })),
             exits: (runtime.view.scene?.exits ?? []).map((exit) => ({ id: exit.id ?? exit.label, label: exit.label })),
-            actions: (runtime.view.choices ?? []).map((choice) => ({ id: choice.id, label: choice.label })),
+            actions: (runtime.view.choices ?? []).filter((choice) => choice.kind === 'move').map((choice) => ({ id: choice.id, label: choice.label })),
           },
           inventory,
           band: '相持',
@@ -582,7 +582,7 @@ export function createServer(options = {}) {
             description: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.description ?? '',
             entities: (runtime.view.scene?.entities ?? []).map((entity) => ({ id: entity.id, name: entity.name, at: entity.at })),
             exits: (runtime.view.scene?.exits ?? []).map((exit) => ({ id: exit.id ?? exit.label, label: exit.label })),
-            actions: (runtime.view.choices ?? []).map((choice) => ({ id: choice.id, label: choice.label })),
+            actions: (runtime.view.choices ?? []).filter((choice) => choice.kind === 'move').map((choice) => ({ id: choice.id, label: choice.label })),
           },
             inventory,
             band: '相持',
@@ -608,9 +608,12 @@ export function createServer(options = {}) {
               return;
             }
           }
-          const outcome = runtime.execute({ kind: 'choose', choiceId: matched.id });
-          sendJson(response, 200, await appPayload(app, args.windowConfig, { outcome, routed: 'action' }));
-          return;
+          if (matched.kind === 'move') {
+            const outcome = runtime.execute({ kind: 'choose', choiceId: matched.id });
+            sendJson(response, 200, await appPayload(app, args.windowConfig, { outcome, routed: 'action' }));
+            return;
+          }
+          // 其它作者操作不执行，继续走即兴
         }
 
         let outcome;

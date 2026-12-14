@@ -25,6 +25,7 @@
     thinking: false,
     options: null,
     optionsVersion: null,
+    optionsLoading: false,
     panel: 'flags',
     journal: null,
     saves: [],
@@ -128,6 +129,10 @@
       toast('静态预览：按钮不可用');
       return;
     }
+    state.options = null;
+    state.optionsLoading = true;
+    if (state.screen === 'story') renderChoices();
+
     const body = { command: { ...command, expectedVersion: state.view.version } };
     api('/api/command', body)
       .then(applyPayload)
@@ -842,6 +847,9 @@
   function sendText(text, targetOverride = null) {
     if (state.offline || state.thinking) return;
     const target = targetOverride ?? (document.getElementById('intentTarget')?.value || 'world');
+    state.options = null;
+    state.optionsLoading = true;
+    renderChoices();
     setThinking(true);
     api('/api/say', { text, target })
       .then(applyPayload)
@@ -849,23 +857,24 @@
       .finally(() => setThinking(false));
   }
 
-  function requestOptions() {
+  function requestOptions(force = false) {
     if (state.offline || state.screen !== 'story' || !state.view) return;
     const version = state.view.version;
-    if (state.optionsVersion === version) return;
+    if (!force && state.optionsVersion === version && state.options) return;
 
     state.optionsVersion = version;
-    state.options = null;
+    state.optionsLoading = true;
+    renderChoices();
 
     api('/api/options', {})
       .then((payload) => {
-        if (payload && Array.isArray(payload.options) && payload.options.length > 0) {
-          state.options = payload.options;
-          renderChoices();
-        }
+        state.optionsLoading = false;
+        state.options = payload && Array.isArray(payload.options) && payload.options.length > 0 ? payload.options : null;
+        renderChoices();
       })
       .catch(() => {
-        // 生成失败就退回作者选项
+        state.optionsLoading = false;
+        renderChoices();
       });
   }
 
@@ -893,11 +902,15 @@
           </button>`);
       });
     } else if (!view.finished) {
-      buttons.push(`
+      if (state.optionsLoading) {
+        buttons.push('<div class="choice-empty"><span>……</span></div>');
+      } else {
+        buttons.push(`
         <div class="choice-empty">
           <span>没有建议的选项，直接写你想做的事。</span>
           <button type="button" class="choice-retry" data-refresh="1">再想想</button>
         </div>`);
+      }
     }
 
     $('btnWait').disabled = !view.canWait || state.finished;
