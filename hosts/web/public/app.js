@@ -1271,10 +1271,6 @@
     return bar;
   }
 
-  function clearSlotGuides() {
-    document.querySelectorAll('.slot-guide').forEach((node) => node.remove());
-  }
-
   let activeDragCleanup = null;
 
   function bindDrag(el, id, bar) {
