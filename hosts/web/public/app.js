@@ -728,7 +728,10 @@
       }
 
       const detail = hasMeta ? `<div class="log-detail" hidden>${rows.join('')}</div>` : '';
-      const speaker = meta.speaker ? `<span class="log-speaker">${esc(meta.speaker)}</span>` : '';
+      const speakerColor = meta.target ? (state.theme.npcs?.[meta.target]?.color ?? '') : '';
+      const speaker = meta.speaker
+        ? `<span class="log-speaker"${speakerColor ? ` style="color:${esc(speakerColor)};border-color:${esc(speakerColor)}"` : ''}>${esc(meta.speaker)}</span>`
+        : '';
       return `<div class="log-entry" data-log="${index}"><span class="log-turn">${String(entry.turn).padStart(2, '0')}</span><span class="log-tag">${tag}</span>${speaker}<span class="log-text">${esc(entry.text)}</span>${label}${dot}</div>${detail}`;
     }).join('');
 
