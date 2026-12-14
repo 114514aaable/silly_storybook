@@ -306,6 +306,19 @@ async function sendStatic(response, name, type) {
   }
 }
 
+/** 简单常用操作：无检定、无活动、非对话（移动/打开/查看/等待）。 */
+function simpleActionsOf(runtime) {
+  const authored = new Map((runtime.node?.actions ?? []).map((action) => [action.id, action]));
+  return runtime.choices.filter((choice) => {
+    const action = authored.get(choice.id);
+    if (!action) return false;
+    if (action.kind === 'talk') return false;
+    if (action.check) return false;
+    if (action.activity) return false;
+    return ['move', 'wait', 'search', 'use', 'custom'].includes(action.kind);
+  });
+}
+
 async function npcDialogue({ app, args, runtime, targetId, text }) {
   const npc = runtime.canon.npcs?.[targetId];
   if (!npc) {
@@ -504,7 +517,7 @@ export function createServer(options = {}) {
             description: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.description ?? '',
             entities: (runtime.view.scene?.entities ?? []).map((entity) => ({ id: entity.id, name: entity.name, at: entity.at, kind: entity.kind })),
           },
-          actions: [],
+          actions: simpleActionsOf(runtime).map((choice) => ({ id: choice.id, label: choice.label })),
           inventory,
           recent: runtime.state.transcript.slice(-3).map((entry) => entry.text),
         });
@@ -555,7 +568,7 @@ export function createServer(options = {}) {
             description: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.description ?? '',
             entities: (runtime.view.scene?.entities ?? []).map((entity) => ({ id: entity.id, name: entity.name, at: entity.at })),
             exits: (runtime.view.scene?.exits ?? []).map((exit) => ({ id: exit.id ?? exit.label, label: exit.label })),
-            actions: (runtime.view.choices ?? []).filter((choice) => choice.kind === 'move').map((choice) => ({ id: choice.id, label: choice.label })),
+            actions: simpleActionsOf(runtime).map((choice) => ({ id: choice.id, label: choice.label })),
           },
           inventory,
           band: '相持',
@@ -582,7 +595,7 @@ export function createServer(options = {}) {
             description: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.description ?? '',
             entities: (runtime.view.scene?.entities ?? []).map((entity) => ({ id: entity.id, name: entity.name, at: entity.at })),
             exits: (runtime.view.scene?.exits ?? []).map((exit) => ({ id: exit.id ?? exit.label, label: exit.label })),
-            actions: (runtime.view.choices ?? []).filter((choice) => choice.kind === 'move').map((choice) => ({ id: choice.id, label: choice.label })),
+            actions: simpleActionsOf(runtime).map((choice) => ({ id: choice.id, label: choice.label })),
           },
             inventory,
             band: '相持',
@@ -608,7 +621,7 @@ export function createServer(options = {}) {
               return;
             }
           }
-          if (matched.kind === 'move') {
+          if (simpleActionsOf(runtime).some((choice) => choice.id === matched.id)) {
             const outcome = runtime.execute({ kind: 'choose', choiceId: matched.id });
             sendJson(response, 200, await appPayload(app, args.windowConfig, { outcome, routed: 'action' }));
             return;
