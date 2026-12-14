@@ -1149,9 +1149,18 @@
     return document.querySelector('[data-dock="' + id + '"]');
   }
 
+  function boundsOf() {
+    return winCore.worldBounds(wins);
+  }
+
   function applyWorldTransform() {
     const world = $('world');
     if (!world) return;
+
+    const box = boundsOf();
+    world.style.width = Math.max(box.x + box.w, 400) + 'px';
+    world.style.height = Math.max(box.y + box.h, 400) + 'px';
+
     const cam = wins.camera;
     world.style.transform = 'translate(' + cam.x + 'px,' + cam.y + 'px) scale(' + cam.zoom + ')';
   }
@@ -1413,7 +1422,7 @@
     }
 
     wins = winCore.normalizeWindows(loadWins(), viewportSize());
-    wins.camera = winCore.clampCamera(wins.camera, viewportSize());
+    wins.camera = winCore.clampCamera(wins.camera, viewportSize(), winCore.worldBounds(wins));
 
     for (const id of winCore.WINDOW_IDS) {
       const el = winEl(id);
@@ -1438,11 +1447,19 @@
         ArrowUp: [0, step], w: [0, step], W: [0, step],
         ArrowDown: [0, -step], s: [0, -step], S: [0, -step],
       };
+      if (event.key === 'Home' || event.key === 'f' || event.key === 'F') {
+        event.preventDefault();
+        wins.camera = winCore.overviewCamera(wins, viewportSize());
+        applyWindows();
+        saveWins();
+        return;
+      }
+
       const move = moves[event.key];
       if (!move) return;
       event.preventDefault();
       const zoom = wins.camera.zoom || 1;
-      wins.camera = winCore.clampCamera({ ...wins.camera, x: wins.camera.x + move[0] / zoom, y: wins.camera.y + move[1] / zoom }, viewportSize());
+      wins.camera = winCore.clampCamera({ ...wins.camera, x: wins.camera.x + move[0] / zoom, y: wins.camera.y + move[1] / zoom }, viewportSize(), boundsOf());
       applyWindows();
       saveWins();
     });
@@ -1452,7 +1469,7 @@
       if (event.target.closest && event.target.closest('.win') && !event.ctrlKey) return;
       event.preventDefault();
       const factor = Math.exp(-event.deltaY * 0.0012);
-      wins.camera = winCore.zoomAt(wins.camera, viewportSize(), event.clientX, event.clientY, factor);
+      wins.camera = winCore.zoomAt(wins.camera, viewportSize(), event.clientX, event.clientY, factor, boundsOf());
       applyWindows();
       saveWins();
     }, { passive: false });
@@ -1473,7 +1490,7 @@
         ...wins.camera,
         x: panDrag.origin.x + (event.clientX - panDrag.startX) / zoom,
         y: panDrag.origin.y + (event.clientY - panDrag.startY) / zoom,
-      }, viewportSize());
+      }, viewportSize(), boundsOf());
       applyWindows();
     });
 
@@ -1486,7 +1503,7 @@
 
     window.addEventListener('resize', () => {
       wins = winCore.clampWindows(wins);
-      wins.camera = winCore.clampCamera(wins.camera, viewportSize());
+      wins.camera = winCore.clampCamera(wins.camera, viewportSize(), winCore.worldBounds(wins));
       applyWindows();
     });
 

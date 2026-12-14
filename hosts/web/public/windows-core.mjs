@@ -148,26 +148,53 @@ export function clampWindows(state) {
 }
 
 /** 相机夹在世界内：缩放后世界不能露出视口外。 */
-export function clampCamera(camera, view = { w: 1200, h: 800 }) {
-  const zoom = Math.max(0.4, Math.min(2, camera.zoom ?? 1));
-  const worldW = WORLD.w * zoom;
-  const worldH = WORLD.h * zoom;
-  const minX = Math.min(0, view.w - worldW);
-  const minY = Math.min(0, view.h - worldH);
+export function worldBounds(state, pad = 240) {
+  const list = Object.values(state.windows ?? {}).filter((win) => win.vis);
+  if (list.length === 0) return { x: -pad, y: -pad, w: 2000, h: 1200 };
+
+  const minX = Math.min(...list.map((win) => win.x)) - pad;
+  const minY = Math.min(...list.map((win) => win.y)) - pad;
+  const maxX = Math.max(...list.map((win) => win.x + win.w)) + pad;
+  const maxY = Math.max(...list.map((win) => win.y + win.h)) + pad;
+
+  return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+}
+
+/** 相机夹在内容包围盒内。 */
+export function clampCamera(camera, view = { w: 1200, h: 800 }, bounds = null) {
+  const box = bounds ?? { x: 0, y: 0, w: WORLD.w, h: WORLD.h };
+  const zoom = Math.max(0.2, Math.min(2, camera.zoom ?? 1));
+
+  const minX = Math.min(box.x, view.w - (box.x + box.w) * zoom);
+  const maxX = Math.max(box.x, view.w - (box.x + box.w) * zoom);
+  const minY = Math.min(box.y, view.h - (box.y + box.h) * zoom);
+  const maxY = Math.max(box.y, view.h - (box.y + box.h) * zoom);
+
   return {
     zoom,
-    x: Math.min(0, Math.max(minX, camera.x ?? 0)),
-    y: Math.min(0, Math.max(minY, camera.y ?? 0)),
+    x: Math.min(maxX, Math.max(minX, camera.x ?? 0)),
+    y: Math.min(maxY, Math.max(minY, camera.y ?? 0)),
   };
 }
 
+/** 归位：缩放并居中，让所有窗口都进视野。 */
+export function overviewCamera(state, view = { w: 1200, h: 800 }) {
+  const box = worldBounds(state);
+  const zoom = Math.max(0.2, Math.min(1, Math.min(view.w / box.w, view.h / box.h) * 0.94));
+  return clampCamera({
+    zoom,
+    x: view.w / 2 - (box.x + box.w / 2) * zoom,
+    y: view.h / 2 - (box.y + box.h / 2) * zoom,
+  }, view, box);
+}
+
 /** 以视口内一点为中心缩放。 */
-export function zoomAt(camera, view, clientX, clientY, factor) {
+export function zoomAt(camera, view, clientX, clientY, factor, bounds = null) {
   const zoom = Math.max(0.4, Math.min(2, (camera.zoom ?? 1) * factor));
   const k = zoom / (camera.zoom ?? 1);
   return clampCamera({
     zoom,
     x: clientX - (clientX - camera.x) * k,
     y: clientY - (clientY - camera.y) * k,
-  }, view);
+  }, view, bounds);
 }

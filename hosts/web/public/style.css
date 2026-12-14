@@ -1483,6 +1483,9 @@ body.is-panning, body.is-panning * { cursor: grabbing !important; }
   left: 0;
   top: 0;
   transform-origin: top left;
+  background: transparent;
+}
+.game-screen {
   background:
     radial-gradient(140% 100% at 50% 0%, rgba(255, 255, 255, 0.04), transparent 60%),
     repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.018) 0 2px, transparent 2px 8px),
