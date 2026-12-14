@@ -77,7 +77,6 @@ const STATIC_FILES = new Map([
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
-  ['/layout-core.mjs', ['layout-core.mjs', 'text/javascript; charset=utf-8']],
   ['/windows-core.mjs', ['windows-core.mjs', 'text/javascript; charset=utf-8']],
 ]);
 
