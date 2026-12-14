@@ -1402,12 +1402,7 @@ body.is-panning, body.is-panning * { cursor: grabbing !important; }
   -webkit-user-select: none;
 }
 
-/* 正文内容：可以正常选中复制 */
-.win > .win-bar ~ *,
-[data-dock] > .win-bar ~ * {
-  user-select: text;
-  -webkit-user-select: text;
-}
+
 
 /* 拖动中临时禁止选中 */
 body.is-dragging, body.is-dragging *,
