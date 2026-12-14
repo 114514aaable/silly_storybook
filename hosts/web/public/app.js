@@ -1294,30 +1294,39 @@
     return bar;
   }
 
-  function bindDrag(el, id, bar) {
-    bar.addEventListener('pointerdown', (event) => {
+  function installWindowDrag() {
+    document.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
-      if (event.target.closest('.win-btn, button, input, select, a')) return;
 
+      const bar = event.target.closest('.win-bar');
+      if (!bar) return;
+      if (event.target.closest('button, input, select, a')) return;
+
+      const el = bar.closest('[data-dock]');
+      if (!el) return;
+
+      const id = el.dataset.dock;
       event.preventDefault();
+      window.getSelection()?.removeAllRanges();
       if (activeDragCleanup) activeDragCleanup();
+
+      // 用窗口当前屏幕位置算抓取偏移，避免累积误差
+      const rect = el.getBoundingClientRect();
+      const grabX = event.clientX - rect.left;
+      const grabY = event.clientY - rect.top;
 
       wins = winCore.raiseWindow(wins, id);
       applyWindows();
-
-      const zoom = wins.camera.zoom || 1;
-      const origin = { x: wins.windows[id].x, y: wins.windows[id].y };
-      const startX = event.clientX;
-      const startY = event.clientY;
 
       winDrag = id;
       document.body.classList.add('is-dragging');
 
       const onMove = (moveEvent) => {
         if (winDrag !== id) return;
-        const dx = (moveEvent.clientX - startX) / zoom;
-        const dy = (moveEvent.clientY - startY) / zoom;
-        wins = winCore.moveWindow(wins, id, origin.x + dx, origin.y + dy);
+        const zoom = wins.camera.zoom || 1;
+        const screenLeft = moveEvent.clientX - grabX;
+        const screenTop = moveEvent.clientY - grabY;
+        wins = winCore.moveWindow(wins, id, (screenLeft - wins.camera.x) / zoom, (screenTop - wins.camera.y) / zoom);
         applyWindows();
       };
 
@@ -1509,8 +1518,7 @@
       const el = winEl(id);
       if (!el) continue;
       mountWindowContent(el, id);
-      const bar = ensureChrome(el, id);
-      bindDrag(el, id, bar);
+      ensureChrome(el, id);
       if (id !== 'scene') {
         el.addEventListener('pointerdown', () => {
           wins = winCore.raiseWindow(wins, id);
@@ -1672,6 +1680,8 @@
       event.stopPropagation();
       openWinManager();
     });
+
+    installWindowDrag();
 
     document.addEventListener('click', closeWinManager);
 
