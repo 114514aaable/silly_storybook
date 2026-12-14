@@ -145,12 +145,30 @@ export function resizeWindow(state, id, w, h) {
   win.h = Math.max(80, Math.round(h));
   return next;
 }
-/** 槽位：默认摆位就是可吸附的槽。scene 不参与。 */
+/** 槽位：预定义的屏幕矩形，拖动时吸附（参考平铺式窗口管理）。 */
 export function layoutSlots(size = { w: 1200, h: 760 }) {
-  const base = defaultWindows(size);
-  return Object.entries(base.windows)
-    .filter(([id]) => id !== 'scene')
-    .map(([id, rect]) => ({ id, rect: { x: rect.x, y: rect.y, w: rect.w, h: rect.h } }));
+  const { w, h } = size;
+  const gap = 8;
+  const colW = Math.round(w * 0.28);
+  const centerX = colW + gap;
+  const centerW = w - colW * 2 - gap * 2;
+  const rightX = w - colW;
+  const halfH = Math.round(h / 2);
+  const bottomH = Math.round(h * 0.2);
+
+  return [
+    { id: 'full', rect: { x: 0, y: 0, w, h } },
+    { id: 'left', rect: { x: 0, y: 0, w: colW, h } },
+    { id: 'right', rect: { x: rightX, y: 0, w: colW, h } },
+    { id: 'center', rect: { x: centerX, y: 0, w: centerW, h } },
+    { id: 'top', rect: { x: 0, y: 0, w, h: halfH } },
+    { id: 'bottom', rect: { x: 0, y: halfH, w, h: h - halfH } },
+    { id: 'left-top', rect: { x: 0, y: 0, w: colW, h: halfH } },
+    { id: 'left-bottom', rect: { x: 0, y: halfH, w: colW, h: h - halfH } },
+    { id: 'right-top', rect: { x: rightX, y: 0, w: colW, h: halfH } },
+    { id: 'right-bottom', rect: { x: rightX, y: halfH, w: colW, h: h - halfH } },
+    { id: 'bottom-bar', rect: { x: centerX, y: h - bottomH, w: centerW, h: bottomH } },
+  ];
 }
 
 /** 找重叠面积最大的槽；重叠不足 minRatio 就不吸附。 */
@@ -164,8 +182,10 @@ export function findSlot(slots, rect, minRatio = 0.18) {
     const right = Math.min(slot.rect.x + slot.rect.w, rect.x + rect.w);
     const bottom = Math.min(slot.rect.y + slot.rect.h, rect.y + rect.h);
     const overlap = Math.max(0, right - left) * Math.max(0, bottom - top);
-    const area = Math.max(1, rect.w * rect.h);
-    const ratio = overlap / area;
+    const windowArea = Math.max(1, rect.w * rect.h);
+    const slotArea = Math.max(1, slot.rect.w * slot.rect.h);
+    // 用 IoU：窗口和槽几乎重合才算命中，避免"全屏槽"总是赢
+    const ratio = overlap / Math.max(1, windowArea + slotArea - overlap);
 
     if (ratio > bestRatio) {
       bestRatio = ratio;

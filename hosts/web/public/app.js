@@ -1261,7 +1261,6 @@
     bar.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
       if (event.target.closest('.win-btn')) return;
-      if (id === 'scene') return;
 
       event.preventDefault();
       wins = winCore.raiseWindow(wins, id);
@@ -1429,10 +1428,10 @@
     for (const id of winCore.WINDOW_IDS) {
       const el = winEl(id);
       if (!el) continue;
-      if (id === 'scene') continue; // 场景是底图，不拖动、不抬升
       const bar = ensureChrome(el, id);
       bindDrag(el, id, bar);
       el.addEventListener('pointerdown', () => {
+        if (id === 'scene') return; // 场景不抢焦点，避免一点就盖住全部
         wins = winCore.raiseWindow(wins, id);
         applyWindows();
       });

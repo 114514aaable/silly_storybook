@@ -77,11 +77,11 @@ test('normalize：版本不匹配时丢弃旧坐标', () => {
 
 test('槽位：默认摆位可吸附，重叠够大才命中', () => {
   const slots = layoutSlots(SIZE);
-  assert.ok(slots.length >= 6);
+  assert.ok(slots.length >= 10);
 
-  const status = slots.find((slot) => slot.id === 'status');
+  const status = slots.find((slot) => slot.id === 'left');
   const hit = findSlot(slots, { x: status.rect.x + 5, y: status.rect.y + 5, w: status.rect.w, h: status.rect.h });
-  assert.equal(hit.id, 'status');
+  assert.equal(hit.id, 'left');
 
   const miss = findSlot(slots, { x: 600, y: 100, w: 40, h: 40 });
   assert.equal(miss, null);
@@ -90,7 +90,7 @@ test('槽位：默认摆位可吸附，重叠够大才命中', () => {
 test('placeWindow：吸附后坐标等于槽位', () => {
   let state = defaultWindows(SIZE);
   const slots = layoutSlots(SIZE);
-  const bag = slots.find((slot) => slot.id === 'bag');
+  const bag = slots.find((slot) => slot.id === 'bottom-bar');
   state = placeWindow(state, 'log', bag.rect);
   assert.equal(state.windows.log.x, bag.rect.x);
   assert.equal(state.windows.log.w, bag.rect.w);
