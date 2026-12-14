@@ -932,15 +932,25 @@
 
   function openCodex() {
     state.codexOpen = true;
-    $('codexOverlay').hidden = false;
     state.codexType = state.codexType ?? 'all';
     renderCodexOverlay();
-    $('codexSearch').focus();
+
+    if (wins && winCore) {
+      wins.windows.codex.vis = true;
+      wins = winCore.raiseWindow(wins, 'codex');
+      applyWindows();
+      saveWins();
+    }
+    $('codexSearch')?.focus();
   }
 
   function closeCodex() {
     state.codexOpen = false;
-    $('codexOverlay').hidden = true;
+    if (wins && winCore) {
+      wins.windows.codex.vis = false;
+      applyWindows();
+      saveWins();
+    }
   }
 
   function renderCodexOverlay() {
@@ -1424,6 +1434,19 @@
 
     for (const panel of [...screen.querySelectorAll(':scope > [data-dock]')]) {
       world.appendChild(panel);
+    }
+
+    let codexPanel = document.querySelector('[data-dock="codex"]');
+    if (!codexPanel) {
+      codexPanel = document.createElement('section');
+      codexPanel.className = 'panel codex-panel';
+      codexPanel.dataset.dock = 'codex';
+      const overlay = $('codexOverlay');
+      if (overlay) {
+        overlay.hidden = false;
+        codexPanel.appendChild(overlay);
+      }
+      world.appendChild(codexPanel);
     }
 
     wins = winCore.normalizeWindows(loadWins(), viewportSize());

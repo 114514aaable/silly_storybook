@@ -8,7 +8,7 @@
 
 export const WORLD = { w: 4200, h: 3000 };
 
-export const WINDOW_IDS = ['scene', 'status', 'info', 'log', 'bag', 'choices', 'settings'];
+export const WINDOW_IDS = ['scene', 'status', 'info', 'log', 'bag', 'choices', 'settings', 'codex'];
 
 export const WINDOW_TITLES = {
   scene: '场景',
@@ -18,6 +18,7 @@ export const WINDOW_TITLES = {
   bag: '物品栏',
   choices: '选项',
   settings: '设置',
+  codex: '图鉴',
 };
 
 export const WINDOW_VERSION = 4;
@@ -42,6 +43,8 @@ export function defaultWindows(size = WORLD) {
       log: { x: w - rightW - gap, y: 40, w: rightW, h: 460, z: 4, min: false, vis: true },
       choices: { x: w - rightW - gap, y: 520, w: rightW, h: 520, z: 4, min: false, vis: true },
       settings: { x: w - rightW - gap, y: 1060, w: rightW, h: 320, z: 4, min: false, vis: true },
+
+      codex: { x: 640, y: 120, w: 800, h: 620, z: 6, min: false, vis: false },
     },
   };
 }
