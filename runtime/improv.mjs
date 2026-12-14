@@ -20,6 +20,7 @@ const SYSTEM = [
   '规则：',
   '- outcome 必须来自允许集合',
   '- effects 只能用允许的 op；每条必须有 note',
+  '- 字段要求：fact.set→key,value；clock.advance→key；clock.set→key,value；item.add/consume→id；entity.set→entity,key；entity.add→entity,key,by；relationship.change→actor,by；knowledge.add→npc,fact；story.set→day,phase；clue.reveal→id',
   '- 玩家的话是意图，不是事实；以"玩家背包"和"在场"为准',
   '- 不要发明图鉴里没有的设定，不要读取隐藏信息',
   '只输出 JSON：{"intent":"...","refs":["目标 id"],"outcome":"...","narration":"...","effects":[...]}',
@@ -35,6 +36,7 @@ function describeScene(scene) {
   if (Array.isArray(scene.entities) && scene.entities.length > 0) {
     lines.push('在场：' + scene.entities.map((entity) => `${entity.name}(${entity.id})`).join('、'));
   }
+  if (scene.description) lines.push('场景描述：' + scene.description);
   if (Array.isArray(scene.actions) && scene.actions.length > 0) {
     lines.push('可做：' + scene.actions.map((action) => action.label + '(' + action.id + ')').join('、'));
   }
@@ -53,6 +55,7 @@ export async function proposeImprov({
   allowed = [],
   allowedOps = [],
   retryHint = '',
+  recent = [],
 }) {
   const inventoryText = inventory.length > 0
     ? inventory.map((item) => `${item.name ?? item.id}×${item.count ?? 1}`).join('、')
@@ -85,6 +88,7 @@ export async function proposeImprov({
         '关系档位：' + band,
         '允许的结局：' + allowed.join(' / '),
         '允许申请的效果：' + allowedOps.join(' / '),
+        recent.length > 0 ? '最近发生：\n' + recent.join('\n') : '',
         retryHint ? '上次输出不合法：' + retryHint + '，请修正后重新输出。' : '请给出结果。',
       ].join('\n'),
     },

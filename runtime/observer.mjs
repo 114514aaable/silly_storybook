@@ -96,21 +96,8 @@ export function validateObserverOutput(raw, { allowed = [], allowedOps = [] } = 
       return { ok: false, error: 'effects[' + index + '] 缺少 note' };
     }
 
-    const need = {
-      'fact.set': ['key'],
-      'clock.advance': ['key'],
-      'clock.set': ['key'],
-      'clue.reveal': ['id'],
-      'item.add': ['id'],
-      'item.consume': ['id'],
-      'entity.set': ['entity', 'key'],
-      'entity.add': ['entity', 'key'],
-    }[effect.op] ?? [];
-
-    for (const field of need) {
-      if (typeof effect[field] !== 'string' || effect[field].trim() === '') {
-        return { ok: false, error: 'effects[' + index + '] 缺少 ' + field };
-      }
+    if (!effectFieldsOk(effect)) {
+      return { ok: false, error: 'effects[' + index + '] 字段不全' };
     }
   }
 
@@ -121,15 +108,28 @@ export function validateObserverOutput(raw, { allowed = [], allowedOps = [] } = 
 }
 
 
+function effectFieldsOk(effect) {
+  return (EFFECT_FIELDS[effect.op] ?? []).every((field) => {
+    const value = effect[field];
+    if (field === 'by' || field === 'day') return typeof value === 'number' && Number.isFinite(value);
+    if (field === 'value') return ['string', 'number', 'boolean'].includes(typeof value);
+    return typeof value === 'string' && value.trim() !== '';
+  });
+}
+
 const EFFECT_FIELDS = {
-  'fact.set': ['key'],
+  'fact.set': ['key', 'value'],
   'clock.advance': ['key'],
-  'clock.set': ['key'],
+  'clock.set': ['key', 'value'],
   'clue.reveal': ['id'],
+  'relationship.change': ['actor', 'by'],
+  'knowledge.add': ['npc', 'fact'],
+  'story.advance': [],
+  'story.set': ['day', 'phase'],
   'item.add': ['id'],
   'item.consume': ['id'],
   'entity.set': ['entity', 'key'],
-  'entity.add': ['entity', 'key'],
+  'entity.add': ['entity', 'key', 'by'],
 };
 
 /** 丢掉字段不全的 effect，保留 outcome 与叙述——比让模型重试更稳。 */
@@ -137,9 +137,7 @@ export function sanitizeEffects(raw, allowedOps = []) {
   const effects = (Array.isArray(raw?.effects) ? raw.effects : []).filter((effect) => {
     if (!effect || typeof effect.op !== 'string' || !allowedOps.includes(effect.op)) return false;
     if (typeof effect.note !== 'string' || effect.note.trim() === '') return false;
-    return (EFFECT_FIELDS[effect.op] ?? []).every(
-      (field) => typeof effect[field] === 'string' && effect[field].trim() !== '',
-    );
+    return effectFieldsOk(effect);
   });
 
   return { ...raw, effects };

@@ -459,6 +459,7 @@ export function createServer(options = {}) {
           scene: {
             title: runtime.view.sceneTitle,
             zone: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.name ?? '',
+            description: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.description ?? '',
             entities: (runtime.view.scene?.entities ?? []).map((entity) => ({ id: entity.id, name: entity.name })),
           },
           actions: runtime.choices.map((choice) => ({ id: choice.id, label: choice.label })),
@@ -496,6 +497,7 @@ export function createServer(options = {}) {
           scene: {
             title: runtime.view.sceneTitle,
             zone: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.name ?? '',
+            description: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.description ?? '',
             entities: (runtime.view.scene?.entities ?? []).map((entity) => ({ id: entity.id, name: entity.name })),
             exits: (runtime.view.scene?.exits ?? []).map((exit) => ({ id: exit.id ?? exit.label, label: exit.label })),
             actions: (runtime.view.choices ?? []).map((choice) => ({ id: choice.id, label: choice.label })),
@@ -504,6 +506,7 @@ export function createServer(options = {}) {
           band: '相持',
           allowed: ['auto-success', 'success', 'costly-success', 'failure', 'disaster', 'miracle'],
           allowedOps: EFFECT_OPS,
+          recent: runtime.state.transcript.slice(-4).map((entry) => entry.text),
         });
 
         if (!proposal.ok) {
@@ -521,6 +524,7 @@ export function createServer(options = {}) {
             scene: {
             title: runtime.view.sceneTitle,
             zone: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.name ?? '',
+            description: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.description ?? '',
             entities: (runtime.view.scene?.entities ?? []).map((entity) => ({ id: entity.id, name: entity.name })),
             exits: (runtime.view.scene?.exits ?? []).map((exit) => ({ id: exit.id ?? exit.label, label: exit.label })),
             actions: (runtime.view.choices ?? []).map((choice) => ({ id: choice.id, label: choice.label })),
@@ -546,7 +550,13 @@ export function createServer(options = {}) {
           return;
         }
 
-        const outcome = runtime.submitImprov(proposal.value);
+        let outcome;
+        try {
+          outcome = runtime.submitImprov(proposal.value);
+        } catch (error) {
+          sendJson(response, 422, { error: { code: 'observer.invalid_effect', message: error.message } });
+          return;
+        }
         sendJson(response, 200, await appPayload(app, args.windowConfig, { outcome, routed: 'improv' }));
         return;
       }

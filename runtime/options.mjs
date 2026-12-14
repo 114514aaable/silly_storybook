@@ -58,6 +58,7 @@ export async function suggestOptions({
   const sceneText = typeof scene === 'string' ? scene : [
     scene.title ? '地点：' + scene.title : '',
     scene.zone ? '区域：' + scene.zone : '',
+    scene.description ? '描述：' + scene.description : '',
     Array.isArray(scene.entities) && scene.entities.length > 0
       ? '在场：' + scene.entities.map((entity) => entity.name).join('、')
       : '',
