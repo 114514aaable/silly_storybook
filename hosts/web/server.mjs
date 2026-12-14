@@ -451,6 +451,43 @@ export function createServer(options = {}) {
           return;
         }
 
+        const inventory = Object.entries(runtime.state.inventory ?? {})
+          .filter(([, count]) => count > 0)
+          .map(([id, count]) => ({ id, name: id.replace(/^item\./, ''), count }));
+
+        const result = await suggestOptions({
+          config: { base: args.llm.base, model: args.llm.model, apiKey: args.llm.key },
+          scene: {
+            title: runtime.view.sceneTitle,
+            zone: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.name ?? '',
+            description: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.description ?? '',
+            entities: (runtime.view.scene?.entities ?? []).map((entity) => ({ id: entity.id, name: entity.name, at: entity.at })),
+          },
+          actions: runtime.choices.map((choice) => ({ id: choice.id, label: choice.label })),
+          inventory,
+          recent: runtime.state.transcript.slice(-3).map((entry) => entry.text),
+        });
+
+        const options = result.ok ? result.value : [];
+        app.optionCache.set(key, options);
+        sendJson(response, 200, { options });
+        return;
+      }
+
+      if (request.method === 'POST' && url.pathname === '/api/say') {
+        const runtime = requireStory(app);
+        const body = await readJsonBody(request);
+        const text = String(body.text ?? '').trim();
+
+        if (text === '') {
+          sendJson(response, 400, { error: { code: 'say.empty', message: '说点什么吧。' } });
+          return;
+        }
+        if (!args.llm.key) {
+          sendJson(response, 503, { error: { code: 'llm.no_key', message: '没有配置模型密钥。' } });
+          return;
+        }
+
         const target = String(body.target ?? 'world');
         const recentLines = runtime.state.transcript.slice(-4).map((entry) => entry.text);
 
@@ -492,43 +529,6 @@ export function createServer(options = {}) {
           }
 
           sendJson(response, 200, await appPayload(app, args.windowConfig, { outcome, routed: 'npc', target }));
-          return;
-        }
-
-        const inventory = Object.entries(runtime.state.inventory ?? {})
-          .filter(([, count]) => count > 0)
-          .map(([id, count]) => ({ id, name: id.replace(/^item\./, ''), count }));
-
-        const result = await suggestOptions({
-          config: { base: args.llm.base, model: args.llm.model, apiKey: args.llm.key },
-          scene: {
-            title: runtime.view.sceneTitle,
-            zone: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.name ?? '',
-            description: runtime.view.scene?.zones?.find((zone) => zone.id === runtime.view.scene.scope?.id)?.description ?? '',
-            entities: (runtime.view.scene?.entities ?? []).map((entity) => ({ id: entity.id, name: entity.name, at: entity.at })),
-          },
-          actions: runtime.choices.map((choice) => ({ id: choice.id, label: choice.label })),
-          inventory,
-          recent: runtime.state.transcript.slice(-3).map((entry) => entry.text),
-        });
-
-        const options = result.ok ? result.value : [];
-        app.optionCache.set(key, options);
-        sendJson(response, 200, { options });
-        return;
-      }
-
-      if (request.method === 'POST' && url.pathname === '/api/say') {
-        const runtime = requireStory(app);
-        const body = await readJsonBody(request);
-        const text = String(body.text ?? '').trim();
-
-        if (text === '') {
-          sendJson(response, 400, { error: { code: 'say.empty', message: '说点什么吧。' } });
-          return;
-        }
-        if (!args.llm.key) {
-          sendJson(response, 503, { error: { code: 'llm.no_key', message: '没有配置模型密钥。' } });
           return;
         }
 
