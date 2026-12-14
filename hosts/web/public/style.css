@@ -1475,3 +1475,8 @@ body.alt-select .panel-head, body.alt-select .panel-head * { user-select: none !
 }
 .win.scene.is-min { padding: 0; }
 .win.is-min::after { display: none; }
+/* 场景最小化：去掉负边距（内边距已归零），标题栏回到可见位置 */
+.win.scene.is-min > .win-bar {
+  margin: 0;
+  padding: 4px 12px;
+}
