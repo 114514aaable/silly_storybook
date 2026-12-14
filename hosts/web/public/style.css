@@ -1461,3 +1461,10 @@ body.alt-select .panel-head, body.alt-select .panel-head * { user-select: none !
 .win-extra { display: flex; align-items: center; gap: 6px; margin-left: 10px; }
 .win-extra .panel-hint { font-size: 11px; }
 .win-actions { margin-left: auto; }
+/* 窗口面板：去掉 .panel 的内边距，标题栏铺满整宽，内容自己留白 */
+.win.panel { padding: 0; }
+.win.panel > :not(.win-bar):not(.win-resize) { padding: 0 14px 12px; }
+.win.panel > .win-bar { padding: 4px 8px 4px 12px; }
+
+/* 最小化时标题栏铺满，整块可拖 */
+.win.is-min > .win-bar { width: 100%; box-sizing: border-box; }
