@@ -1265,12 +1265,16 @@
     document.querySelectorAll('.slot-guide').forEach((node) => node.remove());
   }
 
+  let activeDragCleanup = null;
+
   function bindDrag(el, id, bar) {
     bar.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
       if (event.target.closest('.win-btn')) return;
 
       event.preventDefault();
+      if (activeDragCleanup) activeDragCleanup();
+
       wins = winCore.raiseWindow(wins, id);
       applyWindows();
 
@@ -1283,23 +1287,29 @@
       document.body.classList.add('is-dragging');
 
       const onMove = (moveEvent) => {
-        if (!winDrag) return;
+        if (winDrag !== id) return;
         const dx = (moveEvent.clientX - startX) / zoom;
         const dy = (moveEvent.clientY - startY) / zoom;
         wins = winCore.moveWindow(wins, id, origin.x + dx, origin.y + dy);
         applyWindows();
       };
 
-      const onUp = () => {
+      const cleanup = () => {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
-        winDrag = null;
+        window.removeEventListener('pointercancel', onUp);
+        if (winDrag === id) winDrag = null;
         document.body.classList.remove('is-dragging');
+        activeDragCleanup = null;
         saveWins();
       };
 
+      const onUp = () => cleanup();
+
+      activeDragCleanup = cleanup;
       window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp, { once: true });
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
     });
   }
 
