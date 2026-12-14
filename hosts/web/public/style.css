@@ -1547,3 +1547,14 @@ body.alt-select .panel-head, body.alt-select .panel-head * { user-select: none !
   color: var(--ink-dim);
   font-size: 12px;
 }
+
+/* 记录里标出说话人（观察者没有说话人） */
+.log-speaker {
+  flex: 0 0 auto;
+  margin-right: 6px;
+  padding: 0 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--ink);
+  font-size: 11px;
+}
+.log-speaker::after { content: '：'; margin-left: 2px; }

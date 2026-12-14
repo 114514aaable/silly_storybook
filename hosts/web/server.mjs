@@ -522,7 +522,7 @@ export function createServer(options = {}) {
 
           let outcome;
           try {
-            outcome = runtime.submitImprov(reply.value);
+            outcome = runtime.submitImprov({ ...reply.value, speaker: npc.name, target });
           } catch (error) {
             sendJson(response, 422, { error: { code: 'npc.invalid_effect', message: error.message } });
             return;

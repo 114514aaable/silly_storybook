@@ -728,7 +728,8 @@
       }
 
       const detail = hasMeta ? `<div class="log-detail" hidden>${rows.join('')}</div>` : '';
-      return `<div class="log-entry" data-log="${index}"><span class="log-turn">${String(entry.turn).padStart(2, '0')}</span><span class="log-tag">${tag}</span><span class="log-text">${esc(entry.text)}</span>${label}${dot}</div>${detail}`;
+      const speaker = meta.speaker ? `<span class="log-speaker">${esc(meta.speaker)}</span>` : '';
+      return `<div class="log-entry" data-log="${index}"><span class="log-turn">${String(entry.turn).padStart(2, '0')}</span><span class="log-tag">${tag}</span>${speaker}<span class="log-text">${esc(entry.text)}</span>${label}${dot}</div>${detail}`;
     }).join('');
 
     box.querySelectorAll('[data-log]').forEach((row) => {

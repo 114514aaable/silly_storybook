@@ -242,7 +242,7 @@ export class StoryRuntime {
   }
 
   /** 观察者提案：只接受已校验的 outcome + effects，由引擎提交。 */
-  submitImprov({ outcome: label, narration, effects = [], intent = '', refs = [], actionId = 'say' }) {
+  submitImprov({ outcome: label, narration, effects = [], intent = '', refs = [], actionId = 'say', speaker = null, target = null }) {
     if (!['auto-success', 'success', 'costly-success', 'failure', 'disaster', 'miracle'].includes(label)) {
       throw new Error(`未知结局：${label}`);
     }
@@ -281,7 +281,13 @@ export class StoryRuntime {
 
     const entry = this.state.transcript.at(-1);
     if (entry) {
-      entry.meta = { ...(entry.meta ?? {}), intent, refs };
+      entry.meta = {
+        ...(entry.meta ?? {}),
+        intent,
+        refs,
+        ...(speaker ? { speaker } : {}),
+        ...(target ? { target } : {}),
+      };
     }
 
     this.lastOutcome = outcome;
