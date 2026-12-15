@@ -1699,17 +1699,13 @@
       world.appendChild(panel);
     }
 
-    let codexPanel = document.querySelector('[data-dock="codex"]');
-    if (!codexPanel) {
-      codexPanel = document.createElement('section');
-      codexPanel.className = 'panel codex-panel';
-      codexPanel.dataset.dock = 'codex';
-      const overlay = $('codexOverlay');
-      if (overlay) {
-        overlay.hidden = false;
-        codexPanel.appendChild(overlay);
-      }
-      world.appendChild(codexPanel);
+    // 注册表里声明了但 HTML 里没有的窗口：按需创建空面板（内容由 WINDOW_CONTENTS 钩子挂载）
+    for (const id of winCore.WINDOW_IDS) {
+      if (winEl(id)) continue;
+      const panel = document.createElement('section');
+      panel.className = 'panel';
+      panel.dataset.dock = id;
+      world.appendChild(panel);
     }
 
     wins = winCore.normalizeWindows(loadWins(), viewportSize());
