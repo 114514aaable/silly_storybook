@@ -55,7 +55,9 @@ export function builtinWindows() {
   return buildWindowRegistry([
     { id: 'scene', title: '场景', icon: '▣', defaultRect: { x: 420, y: 40, w: 980, h: 760 }, z: 1 },
     { id: 'status', title: '状态', icon: '◈', defaultRect: { x: 24, y: 40, w: 340, h: 380 } },
-    { id: 'info', title: '游戏内选项', icon: '☰', defaultRect: { x: 24, y: 440, w: 340, h: 440 } },
+    { id: 'info', title: '属性', icon: '☰', defaultRect: { x: 24, y: 440, w: 340, h: 300 } },
+    { id: 'clues', title: '线索', icon: '✦', defaultRect: { x: 24, y: 760, w: 340, h: 260 } },
+    { id: 'journal', title: '日志', icon: '≡', defaultRect: { x: 24, y: 1040, w: 340, h: 260 } },
     { id: 'bag', title: '物品栏', icon: '▤', defaultRect: { x: 24, y: 900, w: 340, h: 300 } },
     { id: 'log', title: '记录', icon: '✎', defaultRect: { x: 1520, y: 40, w: 460, h: 460 } },
     { id: 'choices', title: '选项', icon: '◆', defaultRect: { x: 1520, y: 520, w: 460, h: 520 } },

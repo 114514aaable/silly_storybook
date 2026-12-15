@@ -1175,46 +1175,39 @@
 
   function renderPanels() {
     const { view } = state;
-    document.querySelectorAll('.tab').forEach((tab) => {
-      tab.classList.toggle('is-active', tab.dataset.panel === state.panel);
-    });
 
-    const body = $('tabBody');
-
-    if (state.panel === 'flags') {
-      body.innerHTML = view.flags.length === 0
+    const flagsBody = $('tabBody');
+    if (flagsBody) {
+      flagsBody.innerHTML = view.flags.length === 0
         ? '<div class="flag-row"><span>还没有记录</span></div>'
         : view.flags.map((flag) => `<div class="flag-row"><b>${esc(flag.label)}</b><span class="flag-value">${esc(formatValue(flag.value))}</span></div>`).join('');
-      return;
     }
 
-    if (state.panel === 'clues') {
-      body.innerHTML = view.clues.length === 0
+    const cluesBody = $('clueBody');
+    if (cluesBody) {
+      cluesBody.innerHTML = view.clues.length === 0
         ? '<div class="flag-row"><span>还没有线索</span></div>'
         : view.clues.map((clue) => `<div class="clue-item"><b>${esc(clue.name)}</b><p>${esc(clue.description ?? '')}</p></div>`).join('');
-      return;
     }
 
-    if (state.panel === 'journal') {
+    const journalBody = $('journalBody');
+    if (journalBody) {
       if (!state.journal) {
-        body.innerHTML = '<div class="flag-row"><span>载入中……</span></div>';
+        journalBody.innerHTML = '<div class="flag-row"><span>载入中……</span></div>';
         api('/api/journal?limit=20')
           .then((journal) => {
             state.journal = journal;
-            if (state.panel === 'journal') renderPanels();
+            renderPanels();
           })
           .catch(() => {
-            body.innerHTML = '<div class="flag-row"><span>读不到日志</span></div>';
+            journalBody.innerHTML = '<div class="flag-row"><span>读不到日志</span></div>';
           });
-        return;
+      } else {
+        journalBody.innerHTML = state.journal.entries.length === 0
+          ? '<div class="flag-row"><span>还没有日志</span></div>'
+          : state.journal.entries.map((entry) => `<div class="journal-line"><span>#${entry.turn}</span>${esc(entry.text.split('\n')[0])}</div>`).join('');
       }
-      body.innerHTML = state.journal.entries.length === 0
-        ? '<div class="flag-row"><span>还没有日志</span></div>'
-        : state.journal.entries.map((entry) => `<div class="journal-line"><span>#${entry.turn}</span>${esc(entry.text.split('\n')[0])}</div>`).join('');
-      return;
     }
-
-    body.innerHTML = '<div class="map-empty">地图未开放</div>';
   }
 
   // ------------------------------------------------------------ 设置
@@ -1847,19 +1840,6 @@
   }
 
   function bind() {
-
-    document.querySelectorAll('.tab').forEach((tab) => {
-      tab.addEventListener('click', () => {
-        if (tab.dataset.panel === 'codex') {
-          openCodex();
-          return;
-        }
-        state.panel = tab.dataset.panel;
-        if (state.panel === 'journal') state.journal = null;
-        renderPanels();
-        if (state.panel === 'journal') renderPanels();
-      });
-    });
 
     $('btnWait').addEventListener('click', () => sendCommand({ kind: 'wait' }));
 
