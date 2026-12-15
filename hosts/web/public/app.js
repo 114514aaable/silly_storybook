@@ -253,6 +253,7 @@
   function renderClock() {
     const face = document.getElementById('clockFace');
     const pause = document.getElementById('clockPause');
+    const fill = document.getElementById('clockFill');
     if (face) {
       const time = state.view?.scene?.time;
       const phase = time ? time.phase : '—';
@@ -261,21 +262,48 @@
       face.textContent = '◷ 第' + day + '天 · ' + phase + ' · 第' + tick + '拍' + (state.paused ? '（暂停）' : '');
     }
     if (pause) pause.textContent = state.paused ? '继续' : '暂停';
+    if (fill) {
+      const config = state.timeConfig ?? { mode: 'action' };
+      const pressure = config.mode !== 'action';
+      fill.style.width = pressure ? Math.round(Math.min(1, state.tickProgress ?? 0) * 100) + '%' : '0%';
+      fill.classList.toggle('is-idle', !pressure);
+    }
   }
 
   let tickTimer = null;
+  let tickProgressTimer = null;
 
   function startTickTimer() {
     if (tickTimer) clearInterval(tickTimer);
+    if (tickProgressTimer) clearInterval(tickProgressTimer);
+    tickTimer = null;
+    tickProgressTimer = null;
+    state.tickProgress = 0;
+
     const config = state.timeConfig ?? { mode: 'action' };
-    if (config.mode === 'action') return;
+    if (config.mode === 'action') {
+      // 没有时间压力：进度条静止
+      renderClock();
+      return;
+    }
+
     const ms = Math.max(2000, Number(config.tickMs) || 60000);
-    tickTimer = setInterval(() => {
+    const step = 200;
+
+    tickProgressTimer = setInterval(() => {
       if (state.screen !== 'story' || state.paused || state.thinking || state.offline) return;
-      api('/api/tick', {})
-        .then(applyPayload)
-        .catch(() => {});
-    }, ms);
+
+      state.tickProgress = Math.min(1, (state.tickProgress ?? 0) + step / ms);
+      const fill = document.getElementById('clockFill');
+      if (fill) fill.style.width = Math.round(state.tickProgress * 100) + '%';
+
+      if (state.tickProgress >= 1) {
+        state.tickProgress = 0;
+        api('/api/tick', {})
+          .then(applyPayload)
+          .catch(() => {});
+      }
+    }, step);
   }
 
   function applyPayload(payload) {
@@ -1355,7 +1383,7 @@ function applyTheme() {
       mount(el) {
         const body = document.createElement('div');
         body.className = 'clock-body';
-        body.innerHTML = '<span class="clock-face" id="clockFace">◷ --</span><button type="button" class="clock-pause" id="clockPause" title="暂停/继续时间">暂停</button>';
+        body.innerHTML = '<div class="clock-main"><span class="clock-face" id="clockFace">◷ --</span><button type="button" class="clock-pause" id="clockPause" title="暂停/继续时间">暂停</button></div><div class="clock-bar"><i id="clockFill"></i></div>';
         el.appendChild(body);
         body.querySelector('#clockPause').addEventListener('click', (event) => {
           event.stopPropagation();
