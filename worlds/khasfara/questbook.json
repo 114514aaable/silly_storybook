@@ -1,0 +1,60 @@
+{
+  "title": "任务书 · 卡法拉萨",
+  "objectives": [
+    { "id": "obj.witch", "text": "弄清辛塔的底细：她真的是女巫吗？", "when": [{ "not": { "fact": "fact.simta_exposed" } }] },
+    { "id": "obj.ram", "text": "拉姆被“摄魂”了——希拉特想把他带回来。", "when": [{ "not": { "fact": "fact.ram_exposed" } }] },
+    { "id": "obj.arbella", "text": "阿贝拉即将被嫁给阿索尔，她原本该嫁给拉姆。", "when": [] },
+    { "id": "obj.night", "text": "鬣狗人夜里到了村口，她们在讨一个说法。", "when": [{ "clockAtLeast": { "key": "clock.gnolls", "value": 1 } }] },
+    { "id": "obj.leave", "text": "决定村子的去向：揭穿、交易，还是离开。", "when": [] }
+  ],
+  "people": [
+    {
+      "npc": "npc.simta",
+      "name": "辛塔",
+      "role": "占着水署的红发女人",
+      "notes": ["自称女巫，肩上停着一只脏白的猫头鹰", "身边有儿子阿索尔、保镖纳丁，和三只鬣狗"]
+    },
+    {
+      "npc": "npc.shirat",
+      "name": "希拉特",
+      "role": "做了三十年水官的接生婆",
+      "notes": ["被赶出水署，住在偏屋", "儿子拉姆被辛塔“摄魂”"]
+    },
+    {
+      "npc": "npc.danel",
+      "name": "达内尔",
+      "role": "红铜匠，也是村里的祭司",
+      "notes": ["咳嗽很重", "女儿阿贝拉被许给了阿索尔，他不敢反对"]
+    },
+    {
+      "npc": "npc.arbella",
+      "name": "阿贝拉",
+      "role": "达内尔的女儿",
+      "notes": ["原本许配给拉姆", "现在被辛塔许给了自己的儿子阿索尔"]
+    },
+    {
+      "npc": "npc.ram",
+      "name": "拉姆",
+      "role": "希拉特的儿子，曾经是村里最好的后生",
+      "notes": ["现在听命于辛塔，低着头不说话", "“摄魂”到底是什么？"]
+    },
+    {
+      "npc": "npc.nardeen",
+      "name": "纳丁",
+      "role": "辛塔的保镖",
+      "notes": ["背着一把处刑人的大剑", "似乎并不喜欢自己的雇主"]
+    },
+    {
+      "npc": "npc.asor",
+      "name": "阿索尔",
+      "role": "辛塔的儿子",
+      "notes": ["醉醺醺的，爱找茬", "一遇到麻烦就喊纳丁"]
+    },
+    {
+      "npc": "npc.rachagh",
+      "name": "拉查格",
+      "role": "鬣狗人部族的族长",
+      "notes": ["带着六个战士和几头鬣狗", "她在找“打了鬣狗”的人"]
+    }
+  ]
+}

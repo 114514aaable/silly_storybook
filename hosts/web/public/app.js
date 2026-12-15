@@ -197,6 +197,52 @@
 
   // ------------------------------------------------------------ 主题
 
+  // ------------------------------------------------------------ 任务书
+
+  async function refreshQuestbook() {
+    if (state.offline || state.screen !== 'story' || !state.view) return;
+    const version = state.view.version;
+    if (state.questVersion === version && state.questbook) {
+      renderQuestbook();
+      return;
+    }
+    try {
+      const book = await api('/api/questbook');
+      state.questbook = book;
+      state.questVersion = version;
+      renderQuestbook();
+    } catch {
+      // 任务书拉不到不影响游戏
+    }
+  }
+
+  function renderQuestbook() {
+    const box = document.querySelector('[data-dock="quest"] .quest-body');
+    if (!box || !state.questbook) return;
+    const objectives = state.questbook.objectives ?? [];
+    const people = state.questbook.people ?? [];
+
+    const objectivesHtml = objectives.length === 0
+      ? '<div class="quest-empty">没有目标</div>'
+      : objectives.map((item) => '<div class="quest-objective"><span>◇</span>' + esc(item.text) + '</div>').join('');
+
+    const peopleHtml = people.length === 0
+      ? '<div class="quest-empty">没有人物</div>'
+      : people.map((person) => {
+          const relation = typeof person.relation === 'number'
+            ? '<span class="quest-relation">关系 ' + person.relation + '</span>'
+            : '';
+          return '<div class="quest-person"><div class="quest-name">' + esc(person.name) + relation + '</div>'
+            + '<div class="quest-role">' + esc(person.role) + '</div>'
+            + (person.notes ?? []).map((note) => '<div class="quest-note">· ' + esc(note) + '</div>').join('')
+            + '</div>';
+        }).join('');
+
+    box.innerHTML =
+      '<section><h3 class="quest-heading">目标</h3>' + objectivesHtml + '</section>' +
+      '<section><h3 class="quest-heading">人物</h3>' + peopleHtml + '</section>';
+  }
+
   function applyPayload(payload) {
     if (!payload) return;
     if (payload.screen) state.screen = payload.screen;
@@ -247,6 +293,7 @@ function applyTheme() {
       renderActivity();
       requestOptions();
       refreshMap();
+      refreshQuestbook();
     }
   }
 
@@ -1263,6 +1310,13 @@ function applyTheme() {
   }
 
   const WINDOW_CONTENTS = {
+    quest: {
+      mount(el) {
+        const body = document.createElement('div');
+        body.className = 'quest-body';
+        el.appendChild(body);
+      },
+    },
     map: {
       mount(el) {
         const body = document.createElement('div');
@@ -1886,6 +1940,7 @@ function applyTheme() {
 
     installWindowDrag();
     if (state.map) renderMapWindows();
+    if (state.questbook) renderQuestbook();
 
     document.addEventListener('click', closeWinManager);
     document.addEventListener('click', closeLocator);

@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 import { loadCatalog } from '../../content/loader.mjs';
 import { loadCodex } from '../../codex/loader.mjs';
+import { testCondition } from '../../runtime/conditions.mjs';
 import { EFFECT_OPS } from '../../contracts/effect.mjs';
 import { matchChoice, proposeImprov } from '../../runtime/improv.mjs';
 import { suggestOptions } from '../../runtime/options.mjs';
@@ -528,6 +529,34 @@ export function createServer(options = {}) {
         const options = result.ok ? result.value : [];
         app.optionCache.set(key, options);
         sendJson(response, 200, { options });
+        return;
+      }
+
+      if (request.method === 'GET' && url.pathname === '/api/questbook') {
+        const runtime = requireStory(app);
+        let book = null;
+        try {
+          book = JSON.parse(await readFile(path.join(CODEX_ROOT, app.contentId ?? 'tavern', 'questbook.json'), 'utf8'));
+        } catch {
+          book = null;
+        }
+
+        if (!book) {
+          sendJson(response, 200, { title: '任务书', objectives: [], people: [] });
+          return;
+        }
+
+        const open = (item) => !item.when || testCondition(runtime.state, item.when);
+        const objectives = (book.objectives ?? []).filter(open).map((item) => ({ id: item.id, text: item.text }));
+        const people = (book.people ?? []).filter(open).map((person) => ({
+          npc: person.npc,
+          name: person.name,
+          role: person.role ?? '',
+          notes: person.notes ?? [],
+          relation: runtime.state.entities?.[person.npc]?.relation ?? null,
+        }));
+
+        sendJson(response, 200, { title: book.title ?? '任务书', objectives, people });
         return;
       }
 

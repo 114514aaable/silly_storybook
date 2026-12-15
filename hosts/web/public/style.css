@@ -1613,3 +1613,15 @@ body.alt-select .panel-head, body.alt-select .panel-head * { user-select: none !
 .locator-item.is-hidden { opacity: 0.55; }
 .locator-item em { margin-left: auto; font-size: 10px; color: var(--ink-faint); }
 .locator-icon { width: 16px; text-align: center; }
+
+/* 任务书 */
+.quest-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 10px 14px; }
+.quest-heading { font-size: 12px; letter-spacing: .2em; color: var(--ink-faint); margin: 10px 0 6px; }
+.quest-objective { display: flex; gap: 8px; padding: 5px 0; color: var(--ink-dim); font-size: 13px; border-bottom: 1px dashed rgba(255,255,255,.06); }
+.quest-objective span { color: var(--accent); }
+.quest-person { padding: 8px 0; border-bottom: 1px dashed rgba(255,255,255,.06); }
+.quest-name { color: var(--ink); font-size: 14px; display: flex; align-items: baseline; gap: 8px; }
+.quest-relation { font-size: 11px; color: var(--ink-faint); }
+.quest-role { font-size: 12px; color: var(--ink-dim); margin: 2px 0 4px; }
+.quest-note { font-size: 12px; color: var(--ink-faint); }
+.quest-empty { font-size: 12px; color: var(--ink-faint); padding: 6px 0; }
