@@ -1055,7 +1055,6 @@ function applyTheme() {
       applyWindows();
       saveWins();
     }
-    $('codexSearch')?.focus();
   }
 
   function closeCodex() {
