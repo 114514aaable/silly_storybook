@@ -172,6 +172,26 @@
     if (mini) mini.innerHTML = buildPointMapSvg(state.map.zones, state.map.zone, true);
   }
 
+  function sendCommand(command) {
+    if (state.offline) {
+      toast('静态预览：按钮不可用');
+      return;
+    }
+    state.options = null;
+    state.optionsLoading = true;
+    if (state.screen === 'story') renderChoices();
+
+    const body = { command: { ...command, expectedVersion: state.view.version } };
+    api('/api/command', body)
+      .then(applyPayload)
+      .then(() => {
+        if (state.outcome?.error) toast(`${state.outcome.error.code}：${state.outcome.error.message}`);
+      })
+      .catch((error) => toast(`请求失败：${error.message}`));
+  }
+
+  // ------------------------------------------------------------ 主题
+
   function applyPayload(payload) {
     if (!payload) return;
     if (payload.screen) state.screen = payload.screen;
@@ -194,6 +214,15 @@
     if ('activity' in payload) state.activity = payload.activity ?? null;
     if (payload.title) document.title = `${payload.title} · Storybook`;
     render();
+  }
+
+function applyTheme() {
+    const location = state.view?.scene?.scope?.id;
+    const theme = (location && state.theme.locations[location]) || { from: '#16202b', to: '#2b3f52', accent: '#7fb3d5' };
+    const root = document.documentElement.style;
+    root.setProperty('--bg-from', theme.from);
+    root.setProperty('--bg-to', theme.to);
+    root.setProperty('--accent', theme.accent);
   }
 
   // ------------------------------------------------------------ 渲染入口
