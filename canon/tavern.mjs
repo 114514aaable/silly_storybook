@@ -13,10 +13,12 @@ export const CANON = {
   locations: {
     'tavern.door': {
       name: '门口',
+      map: { x: 0.28, y: 0.55 },
       description: '雨从傍晚就没停。灯是这条街上唯一还亮着的。',
     },
     'tavern.bar': {
       name: '吧台',
+      map: { x: 0.55, y: 0.4 },
       description: '烧柴的爆响压在头顶。抹布、酒渍、一盏吊得太低的灯。',
       slots: {
         cellarOpen: { label: '地窖锁', type: 'bool', initial: false, widget: 'square' },
@@ -29,6 +31,7 @@ export const CANON = {
     },
     'tavern.corner': {
       name: '角落',
+      map: { x: 0.8, y: 0.62 },
       description: '最里面那张桌子。桌面上有水渍，边缘起毛的纸压着一枚蜡印。',
     },
   },

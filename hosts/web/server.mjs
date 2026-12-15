@@ -537,6 +537,7 @@ export function createServer(options = {}) {
         const nodes = allNodes.map((node) => ({
           id: node.id,
           title: node.title ?? node.id,
+          ...(node.map ? { map: node.map } : {}),
         }));
         const edges = [];
 
@@ -547,7 +548,12 @@ export function createServer(options = {}) {
           }
         }
 
-        sendJson(response, 200, { current: runtime.sceneId, nodes, edges });
+        const currentZones = (runtime.view.scene?.zones ?? []).map((zone) => ({
+          id: zone.id,
+          name: zone.name,
+          ...(zone.map ? { map: zone.map } : {}),
+        }));
+        sendJson(response, 200, { current: runtime.sceneId, nodes, edges, zones: currentZones, zone: runtime.state.location ?? null });
         return;
       }
 

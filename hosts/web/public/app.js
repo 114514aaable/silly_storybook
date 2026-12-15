@@ -102,77 +102,30 @@
 
   // ------------------------------------------------------------ 地图
 
-  function buildMapSvg(map, nearOnly) {
-    let nodes = map.nodes ?? [];
-    let edges = map.edges ?? [];
+  function buildPointMapSvg(points, currentId, compact) {
+    const valid = (points ?? []).filter((p) => p.map && Number.isFinite(p.map.x) && Number.isFinite(p.map.y));
+    if (valid.length === 0) return '<div class="map-empty">还没有坐标数据。</div>';
 
-    if (nearOnly) {
-      const near = new Set([map.current]);
-      for (const edge of edges) {
-        if (edge.from === map.current) near.add(edge.to);
-        if (edge.to === map.current) near.add(edge.from);
-      }
-      nodes = nodes.filter((node) => near.has(node.id));
-      edges = edges.filter((edge) => near.has(edge.from) && near.has(edge.to));
-    }
+    const width = 900;
+    const height = compact ? 360 : 520;
+    const px = (p) => 80 + p.map.x * (width - 160);
+    const py = (p) => 56 + p.map.y * (height - 112);
 
-    if (nodes.length === 0) return '<div class="map-empty">还没有地图数据。</div>';
-
-    const adjacency = new Map(nodes.map((node) => [node.id, []]));
-    for (const edge of edges) {
-      adjacency.get(edge.from)?.push(edge.to);
-      adjacency.get(edge.to)?.push(edge.from);
-    }
-
-    const layer = new Map();
-    const start = nearOnly ? map.current : nodes[0].id;
-    layer.set(start, 0);
-    const queue = [start];
-    while (queue.length > 0) {
-      const current = queue.shift();
-      for (const next of adjacency.get(current) ?? []) {
-        if (layer.has(next)) continue;
-        layer.set(next, (layer.get(current) ?? 0) + 1);
-        queue.push(next);
-      }
-    }
-    for (const node of nodes) if (!layer.has(node.id)) layer.set(node.id, 0);
-
-    const byLayer = new Map();
-    for (const node of nodes) {
-      const l = layer.get(node.id) ?? 0;
-      if (!byLayer.has(l)) byLayer.set(l, []);
-      byLayer.get(l).push(node);
-    }
-
-    const pos = new Map();
-    for (const [l, list] of byLayer) {
-      list.forEach((node, index) => pos.set(node.id, { x: 90 + l * 180, y: 46 + index * 76 }));
-    }
-
-    const width = (Math.max(...[...layer.values()]) + 1) * 180 + 60;
-    const height = Math.max(...[...byLayer.values()].map((list) => list.length)) * 76 + 50;
-
-    const lines = edges.map((edge) => {
-      const a = pos.get(edge.from);
-      const b = pos.get(edge.to);
-      if (!a || !b) return '';
-      return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="rgba(127,179,213,.35)" stroke-dasharray="4 4" />`;
-    }).join('');
-
-    const boxes = nodes.map((node) => {
-      const p = pos.get(node.id);
-      const isCurrent = node.id === map.current;
+    const dots = valid.map((p) => {
+      const x = px(p);
+      const y = py(p);
+      const current = p.id === currentId;
+      const label = p.title ?? p.name ?? p.id;
       return `<g>
-        <rect x="${p.x - 70}" y="${p.y - 20}" width="140" height="40" rx="4"
-              fill="${isCurrent ? 'rgba(127,179,213,.28)' : 'rgba(10,14,20,.85)'}"
-              stroke="${isCurrent ? '#7fb3d5' : 'rgba(255,255,255,.2)'}" />
-        <text x="${p.x}" y="${p.y + 5}" text-anchor="middle" font-size="12"
-              fill="${isCurrent ? '#e8f1fa' : '#9aa7b6'}">${esc(node.title)}</text>
+        <circle cx="${x}" cy="${y}" r="${current ? 9 : 6}" fill="${current ? '#7fb3d5' : 'rgba(127,179,213,.5)'}" stroke="${current ? '#e8f1fa' : 'none'}" stroke-width="2" />
+        <text x="${x}" y="${y - 14}" text-anchor="middle" font-size="${compact ? 14 : 16}" fill="${current ? '#e8f1fa' : '#9aa7b6'}">${esc(label)}</text>
       </g>`;
     }).join('');
 
-    return `<svg viewBox="0 0 ${width} ${height}" class="map-svg" preserveAspectRatio="xMidYMid meet">${lines}${boxes}</svg>`;
+    return `<svg viewBox="0 0 ${width} ${height}" class="map-svg" preserveAspectRatio="xMidYMid meet">
+      <rect x="0" y="0" width="${width}" height="${height}" fill="transparent" />
+      ${dots}
+    </svg>`;
   }
 
   async function refreshMap() {
@@ -195,62 +148,9 @@
   function renderMapWindows() {
     if (!state.map) return;
     const big = document.querySelector('[data-dock="map"] .map-body');
-    if (big) big.innerHTML = buildMapSvg(state.map, false);
+    if (big) big.innerHTML = buildPointMapSvg(state.map.nodes, state.map.current, false);
     const mini = document.querySelector('[data-dock="minimap"] .map-body');
-    if (mini) mini.innerHTML = buildMapSvg(state.map, true);
-  }
-
-  function applyPayload(payload) {
-    if (!payload) return;
-    if (payload.screen) state.screen = payload.screen;
-    if (payload.theme) state.theme = payload.theme;
-    if (payload.window) state.window = payload.window;
-    if (payload.windowPresets) state.presets = payload.windowPresets;
-    if (payload.saves) state.saves = payload.saves;
-    if (payload.menu) state.menu = payload.menu;
-    if (payload.packs) state.packs = payload.packs;
-    if (payload.page) state.page = payload.page;
-    if (payload.settings?.ui) state.ui = { ...state.ui, ...payload.settings.ui };
-    if (payload.history?.entries) state.history = payload.history.entries;
-    if (payload.codex) state.codex = payload.codex;
-    applyUi();
-    if (payload.storyMeta) state.storyMeta = payload.storyMeta;
-    if (payload.view) state.view = payload.view;
-    if (payload.outcome) state.outcome = payload.outcome;
-    else if ('lastOutcome' in payload) state.outcome = payload.lastOutcome;
-    if (typeof payload.finished === 'boolean') state.finished = payload.finished;
-    if ('activity' in payload) state.activity = payload.activity ?? null;
-    if (payload.title) document.title = `${payload.title} · Storybook`;
-    render();
-  }
-
-  function sendCommand(command) {
-    if (state.offline) {
-      toast('静态预览：按钮不可用');
-      return;
-    }
-    state.options = null;
-    state.optionsLoading = true;
-    if (state.screen === 'story') renderChoices();
-
-    const body = { command: { ...command, expectedVersion: state.view.version } };
-    api('/api/command', body)
-      .then(applyPayload)
-      .then(() => {
-        if (state.outcome?.error) toast(`${state.outcome.error.code}：${state.outcome.error.message}`);
-      })
-      .catch((error) => toast(`请求失败：${error.message}`));
-  }
-
-  // ------------------------------------------------------------ 主题
-
-  function applyTheme() {
-    const location = state.view?.scene?.scope?.id;
-    const theme = (location && state.theme.locations[location]) || { from: '#16202b', to: '#2b3f52', accent: '#7fb3d5' };
-    const root = document.documentElement.style;
-    root.setProperty('--bg-from', theme.from);
-    root.setProperty('--bg-to', theme.to);
-    root.setProperty('--accent', theme.accent);
+    if (mini) mini.innerHTML = buildPointMapSvg(state.map.zones, state.map.zone, true);
   }
 
   // ------------------------------------------------------------ 渲染入口

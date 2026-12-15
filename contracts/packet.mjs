@@ -10,8 +10,8 @@ import { arr, bool, literal, num, obj, oneOf, record, str } from './schema.mjs';
 const nonEmpty = { minLength: 1 };
 
 export const zoneViewShape = obj(
-  { id: str(nonEmpty), name: str(nonEmpty), description: str() },
-  { optional: ['description'] },
+  { id: str(nonEmpty), name: str(nonEmpty), description: str(), map: obj({ x: num(), y: num() }) },
+  { optional: ['description', 'map'] },
 );
 
 export const exitViewShape = obj(

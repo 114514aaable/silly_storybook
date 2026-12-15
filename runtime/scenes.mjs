@@ -120,6 +120,7 @@ export function buildScenePacket({ node, state, canon }) {
     if (!location) throw new Error(`场景 ${node.id} 引用了未知地点 ${id}`);
     const zone = { id, name: location.name };
     if (location.description) zone.description = location.description;
+    if (location.map) zone.map = { x: location.map.x, y: location.map.y };
     return zone;
   });
 
