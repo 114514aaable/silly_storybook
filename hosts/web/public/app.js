@@ -2075,6 +2075,10 @@ function applyTheme() {
 
     $('btnObserve').addEventListener('click', () => {
       if (state.thinking) return;
+      if (state.paused) {
+        toast('时间已暂停：先点钟表上的「继续」。');
+        return;
+      }
       setThinking(true);
       api('/api/observe', {})
         .then(applyPayload)

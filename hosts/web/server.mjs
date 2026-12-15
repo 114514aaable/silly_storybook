@@ -481,6 +481,7 @@ export function createServer(options = {}) {
 
       if (request.method === 'POST' && url.pathname === '/api/observe') {
         const runtime = requireStory(app);
+        if (rejectIfPaused(app, response)) return;
         const zone = runtime.view.scene?.zones?.find((item) => item.id === runtime.view.scene.scope?.id);
         const scene = {
           title: runtime.view.sceneTitle,
