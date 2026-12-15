@@ -14,7 +14,7 @@ const SYSTEM = [
   '规则：',
   '- 2 到 3 条，不要更多',
   '- 不要复述房间；选项要具体、可执行',
-  '- 能对上给定动作时填 actionId；对不上就不填',
+  '- 能对上给定动作时填 actionId；对不上就不填（不要输出空字符串）',
   '- 如果是「对某个 NPC 说话」：不要写成世界动作；label 写玩家会说的话/想做的事，intent 写意图，target 填该 NPC 的 id（如 npc.innkeeper，不要填名字，也不要填 actionId）',
   '- 不要发明房间里没有的东西',
 ].join('\n');
@@ -41,12 +41,14 @@ export function validateOptions(raw, actionIds = [], npcs = []) {
     if (typeof option.intent !== 'string' || option.intent.trim() === '') {
       return { ok: false, error: `options[${index}].intent 不能为空` };
     }
-    if (option.actionId !== undefined && !actionIds.includes(option.actionId)) {
-      return { ok: false, error: `options[${index}].actionId 不在可用动作里：${option.actionId}` };
+    const actionId = typeof option.actionId === 'string' ? option.actionId.trim() : '';
+    const rawTarget = typeof option.target === 'string' ? option.target.trim() : '';
+    if (actionId && !actionIds.includes(actionId)) {
+      return { ok: false, error: `options[${index}].actionId 不在可用动作里：${actionId}` };
     }
     let targetId = null;
-    if (option.target !== undefined) {
-      targetId = targetMap.get(option.target) ?? null;
+    if (rawTarget) {
+      targetId = targetMap.get(rawTarget) ?? null;
     }
 
     const key = option.label.trim();
@@ -55,7 +57,7 @@ export function validateOptions(raw, actionIds = [], npcs = []) {
 
     const entry = { label: key, intent: option.intent.trim() };
     if (targetId) entry.target = targetId;
-    else if (option.actionId) entry.actionId = option.actionId;
+    else if (actionId) entry.actionId = actionId;
     options.push(entry);
   }
 
