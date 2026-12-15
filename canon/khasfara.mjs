@@ -8,6 +8,7 @@
 export const CANON = {
   id: 'khasfara',
   title: '卡法拉萨 · 恐惧之村',
+  time: { mode: 'auto', tickMs: 90000, ticksPerAction: 1, activityTicks: 1 },
 
   locations: {
     'place.gate': {

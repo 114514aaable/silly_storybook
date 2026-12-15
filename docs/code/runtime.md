@@ -164,6 +164,12 @@
 
 导出：createStoryteller
 
+## runtime/timekeeper.mjs
+
+用途：时间钟表：引擎级的时间源，纯函数 + 状态，不依赖运行时。 / 世界书用 canon.time 决定模式： / action  只有玩家行动才推进（默认；回合制）
+
+导出：TIME_MODES, createTimekeeper, normalizeTimeConfig
+
 ## runtime/validate.mjs
 
 用途：装载期校验：canon 与 content 分开验。 / 目的不是“好看”，是让作者的错误在开跑之前就炸： / - 引用了不存在的地点 / NPC / 时钟 / 线索 / 节点；

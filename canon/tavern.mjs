@@ -9,6 +9,7 @@
 export const CANON = {
   id: 'tavern',
   title: '酒馆的一夜',
+  time: { mode: 'action' },
 
   locations: {
     'tavern.door': {
