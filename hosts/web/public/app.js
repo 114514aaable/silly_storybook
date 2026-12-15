@@ -3,6 +3,25 @@
 (function () {
   'use strict';
 
+  function showFatal(message) {
+    try {
+      let node = document.getElementById('fatalError');
+      if (!node) {
+        node = document.createElement('div');
+        node.id = 'fatalError';
+        node.style.cssText = 'position:fixed;left:12px;top:12px;z-index:99999;max-width:80vw;padding:8px 12px;background:#3a1218;border:1px solid #e07a5f;color:#ffd7cf;font:12px monospace;white-space:pre-wrap;';
+        document.body.appendChild(node);
+      }
+      node.textContent = 'ERROR: ' + message;
+    } catch {
+      // 忽略
+    }
+  }
+
+  window.addEventListener('error', (event) => showFatal((event.message || 'unknown') + ' @' + (event.lineno || '?') + ':' + (event.colno || '?')));
+  window.addEventListener('unhandledrejection', (event) => showFatal(String(event.reason && event.reason.message ? event.reason.message : event.reason)));
+
+
   const $ = (id) => document.getElementById(id);
 
   const GLYPHS = { move: '走', talk: '说', search: '搜', use: '用', wait: '等', custom: '·' };
@@ -1903,7 +1922,7 @@
         applyPayload(payload);
         bind();
       })
-      .catch((error) => toast(`连不上服务：${error.message}`));
+      .catch((error) => { showFatal('boot: ' + error.message); toast(`连不上服务：${error.message}`); });
   }
 
   boot();
