@@ -1443,11 +1443,9 @@ function applyTheme() {
         window.getSelection()?.removeAllRanges();
 
         const rect = el.getBoundingClientRect();
+        // 抓取偏移是"屏幕像素"；相机移动时用实时相机换算，避免脱手/偏移
         const grabX = event.clientX - rect.left;
         const grabY = event.clientY - rect.top;
-        const zoom = wins.camera.zoom || 1;
-        const camX = wins.camera.x;
-        const camY = wins.camera.y;
 
         wins = winCore.raiseWindow(wins, id);
         applyWindows();
@@ -1455,9 +1453,10 @@ function applyTheme() {
         document.body.classList.add('is-dragging');
 
         const move = (moveEvent) => {
+          const zoom = wins.camera.zoom || 1;
           const left = moveEvent.clientX - grabX;
           const top = moveEvent.clientY - grabY;
-          wins = winCore.moveWindow(wins, id, (left - camX) / zoom, (top - camY) / zoom);
+          wins = winCore.moveWindow(wins, id, (left - wins.camera.x) / zoom, (top - wins.camera.y) / zoom);
           applyWindows();
         };
 
