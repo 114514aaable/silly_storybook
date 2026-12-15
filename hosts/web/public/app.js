@@ -9,16 +9,21 @@
       if (!node) {
         node = document.createElement('div');
         node.id = 'fatalError';
-        node.style.cssText = 'position:fixed;left:12px;top:12px;z-index:99999;max-width:80vw;padding:8px 12px;background:#3a1218;border:1px solid #e07a5f;color:#ffd7cf;font:12px monospace;white-space:pre-wrap;';
+        node.style.cssText = 'position:fixed;left:12px;top:12px;z-index:99999;max-width:80vw;max-height:40vh;overflow:auto;padding:8px 28px 8px 12px;background:#2a0f14;border:1px solid #e07a5f;color:#ffd7cf;font:12px/1.5 monospace;white-space:pre-wrap;';
+        node.title = '点击关闭';
+        node.addEventListener('click', () => node.remove());
         document.body.appendChild(node);
       }
-      node.textContent = 'ERROR: ' + message;
+      node.textContent = 'ERROR: ' + message + '  （点击关闭）';
     } catch {
       // 忽略
     }
   }
 
-  window.addEventListener('error', (event) => showFatal((event.message || 'unknown') + ' @' + (event.lineno || '?') + ':' + (event.colno || '?')));
+  window.addEventListener('error', (event) => {
+    const detail = event.error && event.error.stack ? event.error.stack : (event.message || 'unknown');
+    showFatal(detail + ' @' + (event.lineno || '?') + ':' + (event.colno || '?'));
+  });
   window.addEventListener('unhandledrejection', (event) => showFatal(String(event.reason && event.reason.message ? event.reason.message : event.reason)));
 
 
