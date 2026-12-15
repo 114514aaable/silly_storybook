@@ -1,16 +1,29 @@
 [
   {
     "block": "core.place",
-    "id": "place.parcel",
-    "summary": "水署是卡法拉萨唯一的水源所在，由“水官”掌管。",
+    "id": "place.valley",
+    "summary": "卡法拉萨在一条被遗弃的旧商道上，坐落于干燥少雨的上游河谷。",
     "visibility": "public",
-    "tags": ["place", "water"],
-    "brief": "暗渠从山里引来雪水，汇进院子里的水窖；全村的水都从这里分。",
-    "detail": "谁占着水署，谁就握着全村人的喉咙。辛塔占了水署，也占了“水官”的名头。",
+    "tags": ["place", "geography"],
+    "brief": "旧商道曾让这里成为繁荣的驿站，后来别的路线绕开了山谷，只剩不到一百口人。",
+    "detail": "山谷里风大、土干，水比粮贵。村子四周是耕作了几代人的梯田，再往上就是荒原和山口。",
     "sections": [],
     "tables": {},
-    "refs": ["people.simta"],
-    "data": { "holder": "npc.simta" }
+    "refs": ["place.water"]
+  },
+  {
+    "block": "core.institution",
+    "id": "place.water",
+    "summary": "山民靠暗渠引雪水入窖，水由“水官”按户分配。",
+    "visibility": "public",
+    "tags": ["water", "institution"],
+    "brief": "全村只有一处水窖，暗渠从山里的融雪处一路挖到水署的院子里。",
+    "detail": "水官不只是管水的人，也是村里最受尊敬的人。谁掌着水，谁的话就有人听。",
+    "sections": [
+      { "heading": "暗渠", "body": "地下挖出的水渠，从山中引雪水，穿过村子，汇进大屋院里的水窖。" }
+    ],
+    "tables": {},
+    "refs": ["place.valley"]
   },
   {
     "block": "core.custom",
@@ -18,11 +31,11 @@
     "summary": "山民有山民的规矩：过路的人不能睡在露天地里。",
     "visibility": "public",
     "tags": ["custom"],
-    "brief": "就算自己也快揭不开锅，卡法拉萨的人也会给客人一口吃的、一个屋檐。",
+    "brief": "哪怕自己揭不开锅，也会给客人一个屋檐、一口吃的，并按规矩不问回报。",
     "detail": "收留客人意味着要替客人的平安负责，所以他们一边接待，一边提心吊胆。",
     "sections": [],
     "tables": {},
-    "refs": ["place.square"]
+    "refs": ["place.valley"]
   },
   {
     "block": "core.custom",
@@ -31,45 +44,57 @@
     "visibility": "public",
     "tags": ["custom", "belief"],
     "brief": "所以坟被翻动，村里人第一个想到的就是女巫。",
-    "detail": "女巫会养鬣狗，猫头鹰替她看东西；传说里还有“十人同盟”会飞来帮她。",
+    "detail": "传说里，女巫会养鬣狗，让猫头鹰替她监视村庄，还有“十人同盟”会飞来帮她。",
     "sections": [],
     "tables": {},
-    "refs": ["people.simta"]
+    "refs": ["species.hyena"]
   },
   {
-    "block": "core.people",
-    "id": "people.simta",
-    "summary": "辛塔：红发、纹身、肩上停着猫头鹰的女人，自称女巫。",
+    "block": "core.species",
+    "id": "species.hyena",
+    "summary": "鬣狗在这一带被看作有灵性的野兽，也是豺狼人的“祖母”。",
     "visibility": "public",
-    "tags": ["people", "npc"],
-    "brief": "她带着儿子阿索尔和保镖纳丁住在水署。",
-    "detail": "她占水署、散播恐惧，让全村人相信她随手就能索命。",
+    "tags": ["species", "gnoll"],
+    "brief": "豺狼人把鬣狗当祖辈敬重，认为鬣狗不能被外人驯养，更不能抽打。",
+    "detail": "鬣狗群居，会刨挖、会循着气味找人；它们的叫声在夜里传得很远。",
     "sections": [],
     "tables": {},
-    "refs": ["place.parcel", "custom.witch-beliefs"]
+    "refs": ["species.gnoll"]
   },
   {
-    "block": "core.people",
-    "id": "people.gnolls",
-    "summary": "鬣狗人：山口和荒原上的游荡部族，商队和农夫都怕他们。",
+    "block": "core.species",
+    "id": "species.gnoll",
+    "summary": "豺狼人（鬣狗人）是山口与荒原上的游荡部族，以族群为单位行动。",
     "visibility": "public",
-    "tags": ["people", "gnoll"],
-    "brief": "他们闻得出鬣狗的气味，也把鬣狗当祖辈看待。",
-    "detail": "拉查格是其中一个小部族的族长，手下只有六个战士，最近过得很穷。",
+    "tags": ["species", "gnoll"],
+    "brief": "他们记仇，也讲规矩；族长要在族人面前维持威信。",
+    "detail": "部族可大可小，有的靠劫掠为生，有的只是在高山上勉强过活。",
     "sections": [],
     "tables": {},
-    "refs": ["place.gate"]
+    "refs": ["species.hyena"]
   },
   {
     "block": "core.custom",
     "id": "custom.betrothal",
-    "summary": "阿贝拉原本许配给拉姆；辛塔来了以后，又把她许给自己的儿子阿索尔。",
+    "summary": "山民的孩子从小由家里许下婚约，婚事常被用来结亲家、还人情。",
     "visibility": "public",
-    "tags": ["custom", "people"],
-    "brief": "一场没人敢反对的婚事。",
-    "detail": "达内尔不敢开口，阿贝拉只能绞着衣角。",
+    "tags": ["custom"],
+    "brief": "婚约在村里是公开的事，改约往往意味着一家的颜面扫地。",
+    "detail": "婚约不是一纸文书，而是两家人在众人面前说过的话。",
     "sections": [],
     "tables": {},
-    "refs": ["people.simta", "place.temple"]
+    "refs": ["custom.hospitality"]
+  },
+  {
+    "block": "core.custom",
+    "id": "custom.mudbrick",
+    "summary": "卡法拉萨的屋子多是土坯墙、草顶，只有水署是白石大屋。",
+    "visibility": "public",
+    "tags": ["custom", "architecture"],
+    "brief": "每几户共用一个灶，亲戚们挨着住。",
+    "detail": "屋子矮、厚、挡风，屋前多半有一小片晒场。能让村里人抬头看一眼的，只有神庙和水署。",
+    "sections": [],
+    "tables": {},
+    "refs": ["custom.hospitality"]
   }
 ]
