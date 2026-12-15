@@ -1898,6 +1898,7 @@
     });
 
     installWindowDrag();
+    if (state.map) renderMapWindows();
 
     document.addEventListener('click', closeWinManager);
     document.addEventListener('click', closeLocator);
