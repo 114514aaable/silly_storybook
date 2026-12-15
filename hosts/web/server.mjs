@@ -247,6 +247,7 @@ async function appPayload(app, windowConfig = WINDOW_CONFIG, extra = {}) {
     payload.title = pack.content.title;
     payload.theme = pack.theme;
     payload.contentId = app.contentId;
+    payload.time = pack.canon.time ?? { mode: 'action' };
     payload.view = app.runtime.view;
     payload.lastOutcome = app.runtime.lastOutcome;
     payload.finished = app.runtime.finished;
@@ -323,6 +324,14 @@ function simpleActionsOf(runtime) {
   });
 }
 
+/** 最近记录（闲置拍会标出来，让所有 AI 知道玩家在等/发呆）。 */
+function recentLines(runtime, count = 4) {
+  return runtime.state.transcript.slice(-count).map((entry) => {
+    if (entry.meta?.idle) return '（玩家没有行动，发了一会儿呆；世界自己走过了一拍）' + entry.text;
+    return entry.text;
+  });
+}
+
 async function npcDialogue({ app, args, runtime, targetId, text }) {
   const npc = runtime.canon.npcs?.[targetId];
   if (!npc) {
@@ -342,7 +351,7 @@ async function npcDialogue({ app, args, runtime, targetId, text }) {
     knowledge: npc.knowledge ?? [],
     scene,
     text,
-    recent: runtime.state.transcript.slice(-4).map((entry) => entry.text),
+    recent: recentLines(runtime, 4),
     effectsAllowed: SPEAK_OPS,
   });
 
@@ -523,7 +532,7 @@ export function createServer(options = {}) {
           },
           actions: simpleActionsOf(runtime).map((choice) => ({ id: choice.id, label: choice.label })),
           inventory,
-          recent: runtime.state.transcript.slice(-3).map((entry) => entry.text),
+          recent: recentLines(runtime, 3),
         });
 
         const options = result.ok ? result.value : [];
@@ -589,6 +598,15 @@ export function createServer(options = {}) {
         return;
       }
 
+      if (request.method === 'POST' && url.pathname === '/api/tick') {
+        const runtime = requireStory(app);
+        const outcome = runtime.execute({ kind: 'wait' });
+        const entry = runtime.state.transcript.at(-1);
+        if (entry) entry.meta = { ...(entry.meta ?? {}), idle: true };
+        sendJson(response, 200, await appPayload(app, args.windowConfig, { outcome, routed: 'idle' }));
+        return;
+      }
+
       if (request.method === 'POST' && url.pathname === '/api/say') {
         const runtime = requireStory(app);
         const body = await readJsonBody(request);
@@ -604,7 +622,6 @@ export function createServer(options = {}) {
         }
 
         const target = String(body.target ?? 'world');
-        const recentLines = runtime.state.transcript.slice(-4).map((entry) => entry.text);
 
         if (target.startsWith('npc.')) {
           const result = await npcDialogue({ app, args, runtime, targetId: target, text });
@@ -635,7 +652,7 @@ export function createServer(options = {}) {
           band: '相持',
           allowed: ['auto-success', 'success', 'costly-success', 'failure', 'disaster', 'miracle'],
           allowedOps: EFFECT_OPS,
-          recent: runtime.state.transcript.slice(-4).map((entry) => entry.text),
+          recent: recentLines(runtime, 4),
         });
 
         if (!proposal.ok) {

@@ -243,6 +243,41 @@
       '<section><h3 class="quest-heading">人物</h3>' + peopleHtml + '</section>';
   }
 
+  // ------------------------------------------------------------ 时钟与闲置推进
+
+  function togglePause() {
+    state.paused = !state.paused;
+    renderClock();
+  }
+
+  function renderClock() {
+    const face = document.getElementById('clockFace');
+    const pause = document.getElementById('clockPause');
+    if (face) {
+      const time = state.view?.scene?.time;
+      const phase = time ? time.phase : '—';
+      const day = time ? time.day : '—';
+      const tick = time ? time.tick : '—';
+      face.textContent = '◷ 第' + day + '天 · ' + phase + ' · 第' + tick + '拍' + (state.paused ? '（暂停）' : '');
+    }
+    if (pause) pause.textContent = state.paused ? '继续' : '暂停';
+  }
+
+  let tickTimer = null;
+
+  function startTickTimer() {
+    if (tickTimer) clearInterval(tickTimer);
+    const config = state.timeConfig ?? { mode: 'action' };
+    if (config.mode === 'action') return;
+    const ms = Math.max(2000, Number(config.tickMs) || 60000);
+    tickTimer = setInterval(() => {
+      if (state.screen !== 'story' || state.paused || state.thinking || state.offline) return;
+      api('/api/tick', {})
+        .then(applyPayload)
+        .catch(() => {});
+    }, ms);
+  }
+
   function applyPayload(payload) {
     if (!payload) return;
     if (payload.screen) state.screen = payload.screen;
@@ -254,6 +289,11 @@
     if (payload.packs) state.packs = payload.packs;
     if (payload.page) state.page = payload.page;
     if (payload.settings?.ui) state.ui = { ...state.ui, ...payload.settings.ui };
+    if (payload.time) {
+      const changed = JSON.stringify(state.timeConfig) !== JSON.stringify(payload.time);
+      state.timeConfig = payload.time;
+      if (changed) startTickTimer();
+    }
     if (payload.history?.entries) state.history = payload.history.entries;
     if (payload.codex) state.codex = payload.codex;
     applyUi();
@@ -294,6 +334,7 @@ function applyTheme() {
       requestOptions();
       refreshMap();
       refreshQuestbook();
+      renderClock();
     }
   }
 
@@ -1310,6 +1351,18 @@ function applyTheme() {
   }
 
   const WINDOW_CONTENTS = {
+    clock: {
+      mount(el) {
+        const body = document.createElement('div');
+        body.className = 'clock-body';
+        body.innerHTML = '<span class="clock-face" id="clockFace">◷ --</span><button type="button" class="clock-pause" id="clockPause" title="暂停/继续时间">暂停</button>';
+        el.appendChild(body);
+        body.querySelector('#clockPause').addEventListener('click', (event) => {
+          event.stopPropagation();
+          togglePause();
+        });
+      },
+    },
     quest: {
       mount(el) {
         const body = document.createElement('div');
@@ -1381,6 +1434,7 @@ function applyTheme() {
       el.style.zIndex = String(win.z);
       el.style.display = win.vis ? 'flex' : 'none';
       el.classList.toggle('is-min', win.min);
+      el.classList.toggle('is-frameless', Boolean(winCore.REGISTRY?.get?.(id)?.frameless));
     }
     applyWorldTransform();
   }
@@ -1503,7 +1557,7 @@ function applyTheme() {
 
         wins = winCore.raiseWindow(wins, id);
         applyWindows();
-        bar.setPointerCapture?.(event.pointerId);
+        handle.setPointerCapture?.(event.pointerId);
         document.body.classList.add('is-dragging');
 
         const move = (moveEvent) => {
@@ -1522,9 +1576,9 @@ function applyTheme() {
           saveWins();
         };
 
-        bar.addEventListener('pointermove', move);
-        bar.addEventListener('pointerup', up);
-        bar.addEventListener('pointercancel', up);
+        handle.addEventListener('pointermove', move);
+        handle.addEventListener('pointerup', up);
+        handle.addEventListener('pointercancel', up);
       });
     }
   }
@@ -1746,6 +1800,11 @@ function applyTheme() {
       const el = winEl(id);
       if (!el) continue;
       mountWindowContent(el, id);
+      const def = winCore.REGISTRY?.get?.(id);
+      if (def?.frameless) {
+        el.classList.add('is-frameless');
+        continue;
+      }
       ensureChrome(el, id);
       if (id !== 'scene') {
         el.addEventListener('pointerdown', () => {
@@ -1941,6 +2000,7 @@ function applyTheme() {
     installWindowDrag();
     if (state.map) renderMapWindows();
     if (state.questbook) renderQuestbook();
+    renderClock();
 
     document.addEventListener('click', closeWinManager);
     document.addEventListener('click', closeLocator);
