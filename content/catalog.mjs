@@ -9,8 +9,11 @@ import { CANON as tavernCanon } from '../canon/tavern.mjs';
 import tavernContent from './tavern/index.mjs';
 import { CANON as lanternCanon } from '../canon/lantern.mjs';
 import lanternContent from './lantern/index.mjs';
+import { CANON as khasfaraCanon } from '../canon/khasfara.mjs';
+import khasfaraContent from './khasfara/index.mjs';
 
 export const STORY_PACKS = [
   { canon: tavernCanon, content: tavernContent },
   { canon: lanternCanon, content: lanternContent },
+  { canon: khasfaraCanon, content: khasfaraContent },
 ];

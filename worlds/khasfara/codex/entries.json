@@ -1,0 +1,75 @@
+[
+  {
+    "block": "core.place",
+    "id": "place.parcel",
+    "summary": "水署是卡法拉萨唯一的水源所在，由“水官”掌管。",
+    "visibility": "public",
+    "tags": ["place", "water"],
+    "brief": "暗渠从山里引来雪水，汇进院子里的水窖；全村的水都从这里分。",
+    "detail": "谁占着水署，谁就握着全村人的喉咙。辛塔占了水署，也占了“水官”的名头。",
+    "sections": [],
+    "tables": {},
+    "refs": ["people.simta"],
+    "data": { "holder": "npc.simta" }
+  },
+  {
+    "block": "core.custom",
+    "id": "custom.hospitality",
+    "summary": "山民有山民的规矩：过路的人不能睡在露天地里。",
+    "visibility": "public",
+    "tags": ["custom"],
+    "brief": "就算自己也快揭不开锅，卡法拉萨的人也会给客人一口吃的、一个屋檐。",
+    "detail": "收留客人意味着要替客人的平安负责，所以他们一边接待，一边提心吊胆。",
+    "sections": [],
+    "tables": {},
+    "refs": ["place.square"]
+  },
+  {
+    "block": "core.custom",
+    "id": "custom.witch-beliefs",
+    "summary": "山民相信：女巫吃人肉，用死人的骨和牙熬药。",
+    "visibility": "public",
+    "tags": ["custom", "belief"],
+    "brief": "所以坟被翻动，村里人第一个想到的就是女巫。",
+    "detail": "女巫会养鬣狗，猫头鹰替她看东西；传说里还有“十人同盟”会飞来帮她。",
+    "sections": [],
+    "tables": {},
+    "refs": ["people.simta"]
+  },
+  {
+    "block": "core.people",
+    "id": "people.simta",
+    "summary": "辛塔：红发、纹身、肩上停着猫头鹰的女人，自称女巫。",
+    "visibility": "public",
+    "tags": ["people", "npc"],
+    "brief": "她带着儿子阿索尔和保镖纳丁住在水署。",
+    "detail": "她占水署、散播恐惧，让全村人相信她随手就能索命。",
+    "sections": [],
+    "tables": {},
+    "refs": ["place.parcel", "custom.witch-beliefs"]
+  },
+  {
+    "block": "core.people",
+    "id": "people.gnolls",
+    "summary": "鬣狗人：山口和荒原上的游荡部族，商队和农夫都怕他们。",
+    "visibility": "public",
+    "tags": ["people", "gnoll"],
+    "brief": "他们闻得出鬣狗的气味，也把鬣狗当祖辈看待。",
+    "detail": "拉查格是其中一个小部族的族长，手下只有六个战士，最近过得很穷。",
+    "sections": [],
+    "tables": {},
+    "refs": ["place.gate"]
+  },
+  {
+    "block": "core.custom",
+    "id": "custom.betrothal",
+    "summary": "阿贝拉原本许配给拉姆；辛塔来了以后，又把她许给自己的儿子阿索尔。",
+    "visibility": "public",
+    "tags": ["custom", "people"],
+    "brief": "一场没人敢反对的婚事。",
+    "detail": "达内尔不敢开口，阿贝拉只能绞着衣角。",
+    "sections": [],
+    "tables": {},
+    "refs": ["people.simta", "place.temple"]
+  }
+]

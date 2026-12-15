@@ -61,7 +61,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(HERE, 'public');
 const SAVE_DIR = path.join(HERE, '.saves');
 const SETTINGS_PATH = path.join(HERE, 'settings.json');
-const CODEX_PATH = path.join(HERE, '..', '..', 'worlds', 'tavern', 'codex', 'entries.json');
+const CODEX_ROOT = path.join(HERE, '..', '..', 'worlds');
 const WINDOW_CONFIG = path.join(HERE, '..', 'desktop', 'window.json');
 
 const WINDOW_PRESETS = [
@@ -205,13 +205,16 @@ function requireStory(app) {
   return app.runtime;
 }
 
-async function readCodex() {
-  try {
-    const blocks = JSON.parse(await readFile(CODEX_PATH, 'utf8'));
-    return loadCodex(blocks);
-  } catch {
-    return loadCodex([]);
+async function readCodex(contentId = 'tavern') {
+  for (const id of [contentId, 'tavern']) {
+    try {
+      const blocks = JSON.parse(await readFile(path.join(CODEX_ROOT, id, 'codex', 'entries.json'), 'utf8'));
+      return loadCodex(blocks);
+    } catch {
+      // 试下一本
+    }
   }
+  return loadCodex([]);
 }
 
 async function appPayload(app, windowConfig = WINDOW_CONFIG, extra = {}) {
@@ -250,7 +253,7 @@ async function appPayload(app, windowConfig = WINDOW_CONFIG, extra = {}) {
     payload.history = app.runtime.query({ kind: 'journal', limit: 80 });
   }
 
-  const codex = await readCodex();
+  const codex = await readCodex(app.contentId ?? 'tavern');
   payload.codex = {
     entries: codex.blocks
       .filter((block) => block.visibility === 'public')
