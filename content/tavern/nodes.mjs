@@ -20,6 +20,7 @@ export const NODES = {
   'tavern.arrival': {
     id: 'tavern.arrival',
     title: '酒馆 · 门口',
+    map: { x: 0.2, y: 0.55 },
     locations: ['tavern.door'],
     entries: [
       {
@@ -119,6 +120,7 @@ export const NODES = {
   'tavern.rumor': {
     id: 'tavern.rumor',
     title: '酒馆 · 吧台',
+    map: { x: 0.5, y: 0.35 },
     locations: ['tavern.bar', 'tavern.corner'],
     npcs: ['npc.innkeeper', 'npc.salt_merchant'],
     activities: [
@@ -439,6 +441,7 @@ export const NODES = {
   'tavern.leave': {
     id: 'tavern.leave',
     title: '酒馆 · 离开',
+    map: { x: 0.8, y: 0.6 },
     locations: ['tavern.door'],
     end: true,
     entries: [
