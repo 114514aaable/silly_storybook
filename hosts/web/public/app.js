@@ -1541,9 +1541,11 @@ function applyTheme() {
       const el = winEl(id);
       if (!el) continue;
       const bar = el.querySelector(':scope > .win-bar');
-      if (!bar) continue;
+      const frameless = Boolean(winCore.REGISTRY?.get?.(id)?.frameless);
+      const handle = bar ?? (frameless ? el : null);
+      if (!handle) continue;
 
-      bar.addEventListener('pointerdown', (event) => {
+      handle.addEventListener('pointerdown', (event) => {
         if (event.button !== 0) return;
         if (event.target.closest('button, input, select, a')) return;
 
@@ -1569,9 +1571,9 @@ function applyTheme() {
         };
 
         const up = () => {
-          bar.removeEventListener('pointermove', move);
-          bar.removeEventListener('pointerup', up);
-          bar.removeEventListener('pointercancel', up);
+          handle.removeEventListener('pointermove', move);
+          handle.removeEventListener('pointerup', up);
+          handle.removeEventListener('pointercancel', up);
           document.body.classList.remove('is-dragging');
           saveWins();
         };
