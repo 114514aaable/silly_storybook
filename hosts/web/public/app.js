@@ -1240,6 +1240,7 @@ function applyTheme() {
   let wins = null;
   let winReady = false;
   let winDrag = null;
+  let lastViewport = null;
 
   function screenSize() {
     return { w: window.innerWidth, h: window.innerHeight };
@@ -1836,8 +1837,22 @@ function applyTheme() {
       saveWins();
     });
 
+    lastViewport = viewportSize();
+
     window.addEventListener('resize', () => {
-      wins.camera = winCore.clampCamera(wins.camera);
+      // 窗口尺寸变化时保持视野中心不变（而不是锚在左上角）
+      const next = viewportSize();
+      const prev = lastViewport ?? next;
+      const zoom = wins.camera.zoom || 1;
+      const centerX = (prev.w / 2 - wins.camera.x) / zoom;
+      const centerY = (prev.h / 2 - wins.camera.y) / zoom;
+
+      wins.camera = winCore.clampCamera({
+        zoom,
+        x: next.w / 2 - centerX * zoom,
+        y: next.h / 2 - centerY * zoom,
+      });
+      lastViewport = next;
       applyWindows();
     });
 
