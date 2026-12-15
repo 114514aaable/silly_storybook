@@ -42,7 +42,7 @@ async function postJson(url, body) {
   return { status: response.status, body: await response.json() };
 }
 
-test('首屏是故事书：两本书，没有进行中的故事', async () => {
+test('首屏是故事书：三本书，没有进行中的故事', async () => {
   await withServer(async (base) => {
     const page = await fetch(`${base}/`);
     assert.equal(page.status, 200);
@@ -53,8 +53,8 @@ test('首屏是故事书：两本书，没有进行中的故事', async () => {
     const { body } = await getJson(`${base}/api/bootstrap`);
     assert.equal(body.screen, 'menu');
     assert.equal(body.title, '故事书');
-    assert.equal(body.menu.packs.length, 2);
-    assert.deepEqual(body.menu.packs.map((pack) => pack.contentId), ['tavern', 'lantern']);
+    assert.equal(body.menu.packs.length, 3);
+    assert.deepEqual(body.menu.packs.map((pack) => pack.contentId), ['tavern', 'lantern', 'khasfara']);
     assert.equal(body.menu.packs[0].saveCount, 0);
     assert.equal(body.view, undefined, '书架不该带故事视图');
     assert.equal(body.window.width, 1280);

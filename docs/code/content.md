@@ -2,6 +2,12 @@
 
 > 自动生成：`node tools/gen-code-map.mjs`。删导出前先看这里；`tests/code-map.test.mjs` 会校验清单里的导出仍然存在。
 
+## canon/khasfara.mjs
+
+用途：canon/：卡法拉萨（Khas Fara），改编自 Jason Morningstar 的同名模组。 / 原作：Khas Fara, Village of Fear (2008)，CC-BY 3.0。 / 本改编保留其核心人物与冲突；规则/数值部分不采用，改成世界书与裁决系统。
+
+导出：CANON
+
 ## canon/lantern.mjs
 
 用途：canon/：只读设定集（第二本书 · 占位故事）。 / 它的作用是验证“书架能放多本书”，不是完整内容。
@@ -19,6 +25,18 @@
 用途：故事书目录：书架上有哪些书。 / 一个故事包 = canon（设定）+ content（剧情节点）。 / 以后加书只改这里；不碰 runtime。
 
 导出：STORY_PACKS
+
+## content/khasfara/index.mjs
+
+用途：卡法拉萨（Khas Fara）：改编自 Jason Morningstar 的同名模组（CC-BY 3.0）。
+
+导出：（无）
+
+## content/khasfara/nodes.mjs
+
+用途：卡法拉萨（Khas Fara）内容包：老门 → 村子 → 水署 / 神庙 / 偏屋 → 夜。 / 改编自 Jason Morningstar《Khas Fara, Village of Fear》(2008, CC-BY 3.0)。
+
+导出：NODES, START_NODE
 
 ## content/lantern/index.mjs
 
@@ -59,6 +77,10 @@
 导出：NODES, START_NODE
 
 ## worlds/borderland/world.json
+
+导出：（无）
+
+## worlds/khasfara/codex/entries.json
 
 导出：（无）
 

@@ -23,11 +23,12 @@ const saveMeta = (overrides = {}) => ({
   ...overrides,
 });
 
-test('目录里有两本书：酒馆 + 灯塔占位', () => {
-  assert.equal(PACKS.length, 2);
-  assert.deepEqual(PACKS.map((pack) => pack.meta.contentId), ['tavern', 'lantern']);
+test('目录里有三本书：酒馆 + 灯塔占位 + 卡法拉萨', () => {
+  assert.equal(PACKS.length, 3);
+  assert.deepEqual(PACKS.map((pack) => pack.meta.contentId), ['tavern', 'lantern', 'khasfara']);
   assert.equal(PACKS[1].meta.title, '灯塔的最后一夜');
   assert.equal(PACKS[1].meta.version, '0.0.1');
+  assert.equal(PACKS[2].meta.title, '卡法拉萨 · 恐惧之村');
 });
 
 test('书架：每本书带存档数，最近一次存档决定“继续”', () => {
