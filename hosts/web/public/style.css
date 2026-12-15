@@ -1563,3 +1563,48 @@ body.alt-select .panel-head, body.alt-select .panel-head * { user-select: none !
 .map-body { flex: 1 1 auto; min-height: 0; display: flex; }
 .map-svg { width: 100%; height: 100%; }
 .map-empty { padding: 12px; color: var(--ink-faint); font-size: 12px; }
+
+/* 左上角定位按钮与菜单 */
+.locator-btn {
+  position: fixed;
+  top: 10px;
+  left: 14px;
+  z-index: 95;
+  width: 34px;
+  height: 30px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(0, 0, 0, 0.4);
+  color: var(--ink-dim);
+  font-size: 16px;
+  cursor: pointer;
+}
+.locator-btn:hover { color: var(--ink); border-color: var(--accent); }
+
+.locator-menu {
+  position: fixed;
+  z-index: 96;
+  min-width: 200px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: #11171f;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  font-size: 13px;
+}
+.locator-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  color: var(--ink-dim);
+  text-align: left;
+  cursor: pointer;
+}
+.locator-item:hover { background: rgba(127, 179, 213, 0.12); color: var(--ink); }
+.locator-item.is-hidden { opacity: 0.55; }
+.locator-item em { margin-left: auto; font-size: 10px; color: var(--ink-faint); }
+.locator-icon { width: 16px; text-align: center; }

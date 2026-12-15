@@ -1613,6 +1613,58 @@
     });
   }
 
+  function closeLocator() {
+    document.querySelectorAll('.locator-menu').forEach((node) => node.remove());
+  }
+
+  function focusWindow(id) {
+    const win = wins.windows[id];
+    if (!win) return;
+    const view = viewportSize();
+
+    if (!win.vis) {
+      wins = winCore.toggleVis(wins, id);
+    }
+    wins = winCore.raiseWindow(wins, id);
+
+    const zoom = wins.camera.zoom || 1;
+    const x = view.w / 2 - (win.x + win.w / 2) * zoom;
+    const y = view.h / 2 - (win.y + win.h / 2) * zoom;
+    wins.camera = winCore.clampCamera({ zoom, x, y });
+
+    applyWindows();
+    saveWins();
+    closeLocator();
+  }
+
+  function openLocator() {
+    closeLocator();
+
+    const menu = document.createElement('div');
+    menu.className = 'locator-menu';
+    menu.addEventListener('click', (event) => event.stopPropagation());
+
+    for (const id of winCore.WINDOW_IDS) {
+      const def = winCore.REGISTRY.get(id);
+      const win = wins.windows[id];
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'locator-item' + (win?.vis ? '' : ' is-hidden');
+      item.innerHTML = '<span class="locator-icon">' + esc(def?.icon ?? '▫') + '</span><span>' + esc(winCore.WINDOW_TITLES[id]) + '</span>' + (win?.vis ? '' : '<em>隐藏</em>');
+      item.addEventListener('click', () => focusWindow(id));
+      menu.appendChild(item);
+    }
+
+    document.body.appendChild(menu);
+
+    const btn = document.getElementById('btnLocator');
+    if (btn) {
+      const rect = btn.getBoundingClientRect();
+      menu.style.left = rect.left + 'px';
+      menu.style.top = (rect.bottom + 6) + 'px';
+    }
+  }
+
   async function initDock() {
     if (winReady) return;
     winReady = true;
@@ -1816,6 +1868,21 @@
       applyWindows();
     });
 
+    let locatorButton = document.getElementById('btnLocator');
+    if (!locatorButton) {
+      locatorButton = document.createElement('button');
+      locatorButton.type = 'button';
+      locatorButton.id = 'btnLocator';
+      locatorButton.className = 'locator-btn';
+      locatorButton.title = '定位窗口';
+      locatorButton.textContent = '◎';
+      document.body.appendChild(locatorButton);
+    }
+    locatorButton.addEventListener('click', (event) => {
+      event.stopPropagation();
+      openLocator();
+    });
+
     let button = document.getElementById('btnPanelManager');
     if (!button) {
       button = document.createElement('button');
@@ -1833,6 +1900,7 @@
     installWindowDrag();
 
     document.addEventListener('click', closeWinManager);
+    document.addEventListener('click', closeLocator);
 
     bindCameraSettings(() => cameraConfig, (next) => Object.assign(cameraConfig, next));
 
