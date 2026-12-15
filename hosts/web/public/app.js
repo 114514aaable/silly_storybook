@@ -50,6 +50,7 @@
     options: null,
     optionsVersion: null,
     optionsLoading: false,
+    paused: false,
     panel: 'flags',
     journal: null,
     saves: [],
@@ -182,6 +183,11 @@
       toast('静态预览：按钮不可用');
       return;
     }
+    if (state.paused) {
+      toast('时间已暂停：先点钟表上的「继续」再行动。');
+      return;
+    }
+
     state.options = null;
     state.optionsLoading = true;
     if (state.screen === 'story') renderChoices();
@@ -246,8 +252,14 @@
   // ------------------------------------------------------------ 时钟与闲置推进
 
   function togglePause() {
-    state.paused = !state.paused;
-    renderClock();
+    const next = !state.paused;
+    api('/api/pause', { paused: next })
+      .then((result) => {
+        state.paused = Boolean(result.paused);
+        renderClock();
+        renderChoices();
+      })
+      .catch((error) => toast('暂停切换失败：' + error.message));
   }
 
   function renderClock() {
@@ -317,6 +329,7 @@
     if (payload.packs) state.packs = payload.packs;
     if (payload.page) state.page = payload.page;
     if (payload.settings?.ui) state.ui = { ...state.ui, ...payload.settings.ui };
+    if ('paused' in payload) state.paused = Boolean(payload.paused);
     if (payload.time) {
       const changed = JSON.stringify(state.timeConfig) !== JSON.stringify(payload.time);
       state.timeConfig = payload.time;
@@ -1040,6 +1053,11 @@ function applyTheme() {
 
   function sendText(text, targetOverride = null) {
     if (state.offline || state.thinking) return;
+    if (state.paused) {
+      toast('时间已暂停：先点钟表上的「继续」再行动。');
+      return;
+    }
+
     const target = targetOverride ?? (document.getElementById('intentTarget')?.value || 'world');
     state.options = null;
     state.optionsLoading = true;
@@ -1089,7 +1107,7 @@ function applyTheme() {
     if (suggested) {
       suggested.forEach((option, index) => {
         buttons.push(`
-          <button type="button" class="choice is-suggested" data-suggest="${index}" ${state.finished ? 'disabled' : ''}>
+          <button type="button" class="choice is-suggested" data-suggest="${index}" ${state.finished || state.paused ? 'disabled' : ''}>
             <span class="choice-glyph">✦</span>
             <span class="choice-label">${esc(option.label)}</span>
             <span class="choice-key">${index + 1}</span>

@@ -231,6 +231,7 @@ async function appPayload(app, windowConfig = WINDOW_CONFIG, extra = {}) {
 
   const payload = {
     screen: app.screen,
+    paused: Boolean(app.paused),
     title: '故事书',
     theme: app.theme,
     window,
@@ -330,6 +331,12 @@ function recentLines(runtime, count = 4) {
     if (entry.meta?.idle) return '（玩家没有行动，发了一会儿呆；世界自己走过了一拍）' + entry.text;
     return entry.text;
   });
+}
+
+function rejectIfPaused(app, response) {
+  if (!app.paused) return false;
+  sendJson(response, 409, { error: { code: 'time.paused', message: '时间已暂停：先继续时间，再进行会推动时间的行动。' } });
+  return true;
 }
 
 async function npcDialogue({ app, args, runtime, targetId, text }) {
@@ -598,8 +605,19 @@ export function createServer(options = {}) {
         return;
       }
 
+      if (request.method === 'POST' && url.pathname === '/api/pause') {
+        const body = await readJsonBody(request);
+        app.paused = Boolean(body.paused);
+        sendJson(response, 200, { paused: app.paused });
+        return;
+      }
+
       if (request.method === 'POST' && url.pathname === '/api/tick') {
         const runtime = requireStory(app);
+        if (app.paused) {
+          sendJson(response, 409, { error: { code: 'time.paused', message: '时间已暂停。' } });
+          return;
+        }
         const outcome = runtime.execute({ kind: 'wait' });
         const entry = runtime.state.transcript.at(-1);
         if (entry) entry.meta = { ...(entry.meta ?? {}), idle: true };
@@ -609,6 +627,7 @@ export function createServer(options = {}) {
 
       if (request.method === 'POST' && url.pathname === '/api/say') {
         const runtime = requireStory(app);
+        if (rejectIfPaused(app, response)) return;
         const body = await readJsonBody(request);
         const text = String(body.text ?? '').trim();
 
@@ -723,6 +742,7 @@ export function createServer(options = {}) {
       }
 
       if (request.method === 'POST' && url.pathname === '/api/command') {
+        if (rejectIfPaused(app, response)) return;
         const runtime = requireStory(app);
         const body = await readJsonBody(request);
         const outcome = runtime.execute(body.command);
