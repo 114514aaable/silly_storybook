@@ -172,6 +172,30 @@
     if (mini) mini.innerHTML = buildPointMapSvg(state.map.zones, state.map.zone, true);
   }
 
+  function applyPayload(payload) {
+    if (!payload) return;
+    if (payload.screen) state.screen = payload.screen;
+    if (payload.theme) state.theme = payload.theme;
+    if (payload.window) state.window = payload.window;
+    if (payload.windowPresets) state.presets = payload.windowPresets;
+    if (payload.saves) state.saves = payload.saves;
+    if (payload.menu) state.menu = payload.menu;
+    if (payload.packs) state.packs = payload.packs;
+    if (payload.page) state.page = payload.page;
+    if (payload.settings?.ui) state.ui = { ...state.ui, ...payload.settings.ui };
+    if (payload.history?.entries) state.history = payload.history.entries;
+    if (payload.codex) state.codex = payload.codex;
+    applyUi();
+    if (payload.storyMeta) state.storyMeta = payload.storyMeta;
+    if (payload.view) state.view = payload.view;
+    if (payload.outcome) state.outcome = payload.outcome;
+    else if ('lastOutcome' in payload) state.outcome = payload.lastOutcome;
+    if (typeof payload.finished === 'boolean') state.finished = payload.finished;
+    if ('activity' in payload) state.activity = payload.activity ?? null;
+    if (payload.title) document.title = `${payload.title} · Storybook`;
+    render();
+  }
+
   // ------------------------------------------------------------ 渲染入口
 
   function render() {
