@@ -1280,6 +1280,7 @@ function applyTheme() {
     },
     codex: {
       mount(el) {
+        el.classList.add('codex-panel');
         const overlay = document.getElementById('codexOverlay');
         if (overlay) {
           overlay.hidden = false;

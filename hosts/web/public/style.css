@@ -1367,7 +1367,7 @@ body.is-panning, body.is-panning * { cursor: grabbing !important; }
 /* ---------------------------------------------------------------- 图鉴作为窗口 */
 
 .codex-panel { display: flex; flex-direction: column; }
-.codex-panel .codex-overlay {
+[data-dock="codex"] .codex-overlay {
   position: static;
   inset: auto;
   display: flex;
@@ -1376,7 +1376,7 @@ body.is-panning, body.is-panning * { cursor: grabbing !important; }
   background: transparent;
   padding: 0;
 }
-.codex-panel .codex-window {
+[data-dock="codex"] .codex-window {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
@@ -1384,7 +1384,7 @@ body.is-panning, body.is-panning * { cursor: grabbing !important; }
   border: 0;
   background: transparent;
 }
-.codex-panel .codex-cols { flex: 1 1 auto; min-height: 0; }
+[data-dock="codex"] .codex-cols { flex: 1 1 auto; min-height: 0; }
 
 /* 最小化 = 卷起来的一条 */
 .win.is-min .win-bar {
