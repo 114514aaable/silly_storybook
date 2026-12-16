@@ -376,6 +376,7 @@ function applyTheme() {
       refreshMap();
       refreshQuestbook();
       renderClock();
+      broadcastEmbedState();
     }
   }
 

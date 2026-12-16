@@ -650,7 +650,8 @@ export class StoryRuntime {
 
   #record(outcome, { kind, actionId, command }) {
     assertValid(outcome, outcomeShape, 'Outcome');
-    if (!hasVisibleFeedback(outcome)) {
+    // 等待/发呆的回合：即使没有可见反馈也允许提交（时间推进本身可见）
+    if (!hasVisibleFeedback(outcome) && kind !== 'advance') {
       throw new Error(
         `拒绝提交一个「沉默的回合」：${kind}${actionId ? ` / ${actionId}` : ''} ` +
           `（可见反馈数 = ${feedbackSignalCount(outcome.feedback)}，narration = ${JSON.stringify(outcome.feedback.narration)}）`,
