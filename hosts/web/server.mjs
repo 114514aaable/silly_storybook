@@ -45,11 +45,11 @@ async function readSettings(configPath = SETTINGS_PATH) {
     const raw = JSON.parse(await readFile(configPath, 'utf8'));
     return {
       enabledPacks: Array.isArray(raw.enabledPacks) ? raw.enabledPacks : PACK_CATALOG.map((pack) => pack.id),
-      ui: { font: 'md', motion: true, ...(raw.ui ?? {}) },
+      ui: { font: 'md', motion: true, skin: 'default', ...(raw.ui ?? {}) },
       llm: raw.llm ?? null,
     };
   } catch {
-    return { enabledPacks: PACK_CATALOG.map((pack) => pack.id), ui: { font: 'md', motion: true } };
+    return { enabledPacks: PACK_CATALOG.map((pack) => pack.id), ui: { font: 'md', motion: true, skin: 'default' } };
   }
 }
 
@@ -101,17 +101,20 @@ const APP_MIME = {
 };
 
 /** /apps/* 静态文件：可放独立玩法页面；只允许 apps 目录内的文件。 */
-async function serveAppFile(response, pathname) {
+const SKINS_DIR = path.join(PUBLIC_DIR, 'skins');
+
+/** 通用静态目录：只允许 dir 内文件。 */
+async function serveDirFile(response, pathname, prefix, dir) {
   let rel;
   try {
-    rel = decodeURIComponent(pathname.slice('/apps/'.length));
+    rel = decodeURIComponent(pathname.slice(prefix.length));
   } catch {
     return false;
   }
   if (!rel || rel.includes('\0')) return false;
 
-  const target = path.resolve(APPS_DIR, rel);
-  if (target !== APPS_DIR && !target.startsWith(APPS_DIR + path.sep)) return false;
+  const target = path.resolve(dir, rel);
+  if (target !== dir && !target.startsWith(dir + path.sep)) return false;
 
   try {
     const body = await readFile(target);
@@ -192,7 +195,7 @@ function createApp(seed, saveDir = SAVE_DIR) {
     seed,
     screen: 'menu',
     enabledPacks: PACK_CATALOG.map((pack) => pack.id),
-    ui: { font: 'md', motion: true },
+    ui: { font: 'md', motion: true, skin: 'default' },
     contentId: null,
     runtime: null,
   };
@@ -457,7 +460,11 @@ export function createServer(options = {}) {
       }
 
       if (request.method === 'GET' && url.pathname.startsWith('/apps/')) {
-        if (await serveAppFile(response, url.pathname)) return;
+        if (await serveDirFile(response, url.pathname, '/apps/', APPS_DIR)) return;
+      }
+
+      if (request.method === 'GET' && url.pathname.startsWith('/skins/')) {
+        if (await serveDirFile(response, url.pathname, '/skins/', SKINS_DIR)) return;
       }
 
       // --- 书架 ---

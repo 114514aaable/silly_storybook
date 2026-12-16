@@ -574,6 +574,8 @@ function applyTheme() {
       <div id="settingsPresets"></div>
       <p class="settings-hint">动效</p>
       <div class="seg" id="motionRow"></div>
+      <p class="settings-hint">界面皮肤</p>
+      <div class="seg" id="skinRow"></div>
       <div class="settings-shells" id="shellRows"></div>
       <button type="button" class="menu-btn" data-back>← 返回主菜单</button>`;
 
@@ -586,6 +588,20 @@ function applyTheme() {
     $('motionRow').querySelectorAll('[data-motion]').forEach((button) => {
       button.addEventListener('click', () => saveUi({ motion: button.dataset.motion === 'true' }));
     });
+
+    import('./skins/registry.mjs')
+      .then(({ SKINS, resolveSkin }) => {
+        const row = $('skinRow');
+        if (!row) return;
+        const current = resolveSkin(state.ui?.skin).id;
+        row.innerHTML = SKINS
+          .map((skin) => `<button type="button" class="seg-btn${skin.id === current ? ' is-on' : ''}" data-skin-id="${esc(skin.id)}">${esc(skin.label)}</button>`)
+          .join('');
+        row.querySelectorAll('[data-skin-id]').forEach((button) => {
+          button.addEventListener('click', () => saveUi({ skin: button.dataset.skinId }));
+        });
+      })
+      .catch(() => {});
 
     const shells = [
       { id: 'volume.master', label: '主音量', kind: 'range' },
@@ -612,9 +628,36 @@ function applyTheme() {
       .catch((error) => toast(`保存失败：${error.message}`));
   }
 
+  let skinRequested = null;
+
+  function applySkin(skinId) {
+    const query = new URLSearchParams(location.search).get('skin');
+    const wanted = query || skinId || 'default';
+    if (skinRequested === wanted) return;
+    skinRequested = wanted;
+
+    import('./skins/registry.mjs')
+      .then(({ resolveSkin }) => {
+        const skin = resolveSkin(wanted);
+        document.documentElement.dataset.skin = skin.id;
+        let link = document.getElementById('skinStyles');
+        if (!link) {
+          link = document.createElement('link');
+          link.id = 'skinStyles';
+          link.rel = 'stylesheet';
+          document.head.appendChild(link);
+        }
+        if (skin.css && link.getAttribute('href') !== skin.css) link.setAttribute('href', skin.css);
+      })
+      .catch(() => {
+        skinRequested = null;
+      });
+  }
+
   function applyUi() {
     const ui = state.ui ?? {};
     document.body.classList.toggle('reduce-motion', ui.motion === false);
+    applySkin(ui.skin);
   }
 
   function renderShelf(model) {
@@ -1583,6 +1626,7 @@ function applyTheme() {
 
       const mark = document.createElement('span');
       mark.className = 'win-icon';
+      mark.dataset.icon = 'window.' + id;
       mark.textContent = icon;
       bar.appendChild(mark);
 

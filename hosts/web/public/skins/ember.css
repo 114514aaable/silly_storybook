@@ -1,0 +1,71 @@
+/*
+ * 余烬 · 暖色皮肤（示例）
+ *
+ * 只覆盖变量 + 少量表面；其余组件自动跟随变量。
+ * 贴图示例：把 background 换成 url("./skins/ember/xxx.png") 即可。
+ */
+
+html[data-skin="ember"] {
+  /* 用 !important 锁定色板，盖过 applyTheme 写进 <html> 的地点主题色 */
+  --bg-from: #1c140d !important;
+  --bg-to: #3a2918 !important;
+  --accent: #e0a458 !important;
+  --ink: #f3eadc;
+  --ink-dim: #b9a892;
+  --ink-faint: #7e6f5c;
+  --panel: rgba(224, 164, 88, 0.055);
+  --panel-line: rgba(224, 164, 88, 0.16);
+  --shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+}
+
+html[data-skin="ember"] body { background: #080605; }
+
+html[data-skin="ember"] .backdrop {
+  background:
+    radial-gradient(120% 90% at 70% 0%, rgba(224, 164, 88, 0.14), transparent 60%),
+    linear-gradient(160deg, #2a1d12, #4a3320);
+}
+
+html[data-skin="ember"] .game-screen {
+  background:
+    radial-gradient(140% 100% at 50% 0%, rgba(224, 164, 88, 0.06), transparent 60%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.02) 0 2px, transparent 2px 8px),
+    #120d09;
+}
+
+html[data-skin="ember"] [data-dock].win {
+  background: rgba(20, 15, 10, 0.94);
+  border-color: rgba(224, 164, 88, 0.2);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+}
+
+html[data-skin="ember"] .win > .win-bar,
+html[data-skin="ember"] [data-dock].win > .panel-head {
+  border-bottom-color: rgba(224, 164, 88, 0.14);
+}
+
+html[data-skin="ember"] .win-btn {
+  background: rgba(0, 0, 0, 0.35);
+  border-color: rgba(224, 164, 88, 0.22);
+}
+
+html[data-skin="ember"] .codex-window { background: #140f0a; }
+
+html[data-skin="ember"] .menu-screen {
+  background:
+    radial-gradient(80% 70% at 20% 40%, rgba(224, 164, 88, 0.10), transparent 60%),
+    transparent;
+}
+
+html[data-skin="ember"] .menu-btn,
+html[data-skin="ember"] .book-card {
+  border-color: rgba(224, 164, 88, 0.2);
+  background: rgba(224, 164, 88, 0.045);
+}
+
+/* 窗口图标贴图槽位（示例：有图时隐藏文字、铺图）
+html[data-skin="ember"] [data-icon="window.codex"] {
+  color: transparent;
+  background: url("./skins/ember/codex.png") center / contain no-repeat;
+}
+*/
