@@ -184,13 +184,13 @@
       toast('静态预览：按钮不可用');
       return;
     }
-    if (state.busy) return;
-    state.busy = true;
-    renderChoices();
     if (state.paused) {
       toast('时间已暂停：先点钟表上的「继续」再行动。');
       return;
     }
+    if (state.busy) return;
+    state.busy = true;
+    renderChoices();
 
     state.options = null;
     state.optionsLoading = true;
@@ -1499,17 +1499,32 @@ function applyTheme() {
 
   function embedPacket() {
     if (!state.view) return null;
+    const view = state.view;
     return {
       type: 'state',
       contentId: state.contentId,
-      sceneId: state.view.sceneId,
-      sceneTitle: state.view.sceneTitle,
-      time: state.view.scene?.time ?? null,
-      clues: (state.view.clues ?? []).map((clue) => ({ id: clue.id, name: clue.name })),
-      flags: (state.view.flags ?? []).map((flag) => ({ key: flag.key, value: flag.value, label: flag.label })),
-      entities: (state.view.scene?.entities ?? []).map((entity) => ({ id: entity.id, name: entity.name, kind: entity.kind, at: entity.at })),
-      choices: (state.view.choices ?? []).map((choice) => ({ id: choice.id, label: choice.label, kind: choice.kind })),
+      sceneId: view.sceneId,
+      sceneTitle: view.sceneTitle,
+      version: view.version,
+      tick: view.tick,
+      day: view.day,
+      phase: view.phase,
+      time: view.scene?.time ?? null,
       paused: state.paused,
+      finished: Boolean(state.finished),
+      canWait: Boolean(view.canWait),
+      scope: view.scene?.scope ?? null,
+      zones: view.scene?.zones ?? [],
+      exits: view.scene?.exits ?? [],
+      clocks: view.clocks ?? [],
+      clues: view.clues ?? [],
+      flags: view.flags ?? [],
+      inventory: view.inventory ?? [],
+      relationships: view.relationships ?? [],
+      entities: (view.scene?.entities ?? []).map((entity) => ({
+        id: entity.id, name: entity.name, kind: entity.kind, at: entity.at,
+      })),
+      choices: (view.choices ?? []).map((choice) => ({ id: choice.id, label: choice.label, kind: choice.kind })),
     };
   }
 

@@ -84,6 +84,46 @@ const STATIC_FILES = new Map([
   ['/apps/demo/index.html', ['apps/demo/index.html', 'text/html; charset=utf-8']],
 ]);
 
+const APPS_DIR = path.join(PUBLIC_DIR, 'apps');
+const APP_MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+};
+
+/** /apps/* 静态文件：可放独立玩法页面；只允许 apps 目录内的文件。 */
+async function serveAppFile(response, pathname) {
+  let rel;
+  try {
+    rel = decodeURIComponent(pathname.slice('/apps/'.length));
+  } catch {
+    return false;
+  }
+  if (!rel || rel.includes('\0')) return false;
+
+  const target = path.resolve(APPS_DIR, rel);
+  if (target !== APPS_DIR && !target.startsWith(APPS_DIR + path.sep)) return false;
+
+  try {
+    const body = await readFile(target);
+    const type = APP_MIME[path.extname(target).toLowerCase()] ?? 'application/octet-stream';
+    response.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' });
+    response.end(body);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const MAX_BODY = 1_000_000;
 
 function parseArgs(argv) {
@@ -414,6 +454,10 @@ export function createServer(options = {}) {
         response.writeHead(204);
         response.end();
         return;
+      }
+
+      if (request.method === 'GET' && url.pathname.startsWith('/apps/')) {
+        if (await serveAppFile(response, url.pathname)) return;
       }
 
       // --- 书架 ---
