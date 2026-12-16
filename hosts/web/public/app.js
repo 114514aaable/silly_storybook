@@ -51,6 +51,7 @@
     optionsVersion: null,
     optionsLoading: false,
     paused: false,
+    busy: false,
     panel: 'flags',
     journal: null,
     saves: [],
@@ -183,6 +184,9 @@
       toast('静态预览：按钮不可用');
       return;
     }
+    if (state.busy) return;
+    state.busy = true;
+    renderChoices();
     if (state.paused) {
       toast('时间已暂停：先点钟表上的「继续」再行动。');
       return;
@@ -198,7 +202,14 @@
       .then(() => {
         if (state.outcome?.error) toast(`${state.outcome.error.code}：${state.outcome.error.message}`);
       })
-      .catch((error) => toast(`请求失败：${error.message}`));
+      .catch((error) => {
+        if (error.code === 'command.stale') return; // 并发点击/自动拍：静默忽略
+        toast(`请求失败：${error.message}`);
+      })
+      .finally(() => {
+        state.busy = false;
+        renderChoices();
+      });
   }
 
   // ------------------------------------------------------------ 主题
@@ -303,7 +314,7 @@
     const step = 200;
 
     tickProgressTimer = setInterval(() => {
-      if (state.screen !== 'story' || state.paused || state.thinking || state.offline) return;
+      if (state.screen !== 'story' || state.paused || state.thinking || state.offline || state.busy) return;
 
       state.tickProgress = Math.min(1, (state.tickProgress ?? 0) + step / ms);
       const fill = document.getElementById('clockFill');
@@ -311,9 +322,11 @@
 
       if (state.tickProgress >= 1) {
         state.tickProgress = 0;
+        state.busy = true;
         api('/api/tick', {})
           .then(applyPayload)
-          .catch(() => {});
+          .catch(() => {})
+          .finally(() => { state.busy = false; });
       }
     }, step);
   }
@@ -1108,7 +1121,7 @@ function applyTheme() {
     if (suggested) {
       suggested.forEach((option, index) => {
         buttons.push(`
-          <button type="button" class="choice is-suggested" data-suggest="${index}" ${state.finished || state.paused ? 'disabled' : ''}>
+          <button type="button" class="choice is-suggested" data-suggest="${index}" ${state.finished || state.paused || state.busy ? 'disabled' : ''}>
             <span class="choice-glyph">✦</span>
             <span class="choice-label">${esc(option.label)}</span>
             <span class="choice-key">${index + 1}</span>
