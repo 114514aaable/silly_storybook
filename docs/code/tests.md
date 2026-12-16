@@ -50,6 +50,10 @@
 
 导出：WIRED, act, choose, command, createRuntime, newRepository, repeatUntil, startStory, tryChoose
 
+## tests/idle-merge.test.mjs
+
+导出：（无）
+
 ## tests/improv.test.mjs
 
 导出：（无）

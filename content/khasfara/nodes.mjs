@@ -54,6 +54,11 @@ export const NODES = {
     title: '卡法拉萨 · 墓地',
     map: { x: 0.36, y: 0.45 },
     locations: ['place.graves'],
+    idle: {
+      narration: '风从果园里穿过去，把新土吹起一层。你站着，没有再动那些坟。',
+      observations: ['土里的黑毛在风里轻轻动了一下。'],
+      hooks: ['村子的方向飘来一点烟味，很快又散了。'],
+    },
     entries: [
       {
         narration:
@@ -175,6 +180,11 @@ export const NODES = {
     map: { x: 0.62, y: 0.4 },
     locations: ['place.temple'],
     npcs: ['npc.danel', 'npc.arbella'],
+    idle: {
+      narration: '你站在神庙的院子里，炉火低低地烧着。达内尔又咳了一阵，阿贝拉低头给郁金香浇水。',
+      observations: ['阿贝拉浇花的手在抖。'],
+      hooks: ['没有人开口，风把铜饰吹得轻轻相碰。'],
+    },
     entries: [
       {
         narration:
@@ -208,6 +218,11 @@ export const NODES = {
     map: { x: 0.48, y: 0.7 },
     locations: ['place.hut'],
     npcs: ['npc.shirat'],
+    idle: {
+      narration: '偏屋里很静。希拉特捻着那截线头，偶尔看你一眼。',
+      observations: ['她把线头绕在手指上，一圈，又一圈。'],
+      hooks: ['“你要问什么，就问吧。”她终于说。'],
+    },
     entries: [
       {
         narration:
@@ -332,6 +347,11 @@ export const NODES = {
     map: { x: 0.55, y: 0.84 },
     locations: ['place.square'],
     npcs: ['npc.rachagh'],
+    idle: {
+      narration: '夜里，鬣狗在村口来回踱步，鼻息喷在土上。拉查格一动不动地盯着你。',
+      observations: ['她身后那几个战士把手按在了武器上。'],
+      hooks: ['风里有一股越来越近的腥味。'],
+    },
     entries: [
       {
         narration:

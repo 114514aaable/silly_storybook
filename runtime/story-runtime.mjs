@@ -674,7 +674,22 @@ export class StoryRuntime {
     if (outcome.feedback.risks.length > 0) meta.risks = outcome.feedback.risks;
     if (Object.keys(meta).length > 0) entry.meta = meta;
 
-    this.state.transcript.push(entry);
+    // 重复的沉默等待（无任何反馈）合并成一条，meta.repeats 记次数
+    const previous = this.state.transcript.at(-1);
+    const sameSignals = previous
+      && JSON.stringify(previous.meta?.observations ?? []) === JSON.stringify(outcome.feedback.observations)
+      && JSON.stringify(previous.meta?.hooks ?? []) === JSON.stringify(outcome.feedback.hooks);
+    const silentIdle = kind === 'advance' && previous
+      && previous.kind === 'advance' && previous.text === outcome.narration
+      && sameSignals && outcome.feedback.deltas.length === 0 && outcome.feedback.risks.length === 0;
+
+    if (silentIdle) {
+      previous.meta = { ...(previous.meta ?? {}), idle: true, repeats: (previous.meta?.repeats ?? 1) + 1 };
+      previous.tick = this.state.time.logical.tick;
+      previous.turn = this.state.turn;
+    } else {
+      this.state.transcript.push(entry);
+    }
 
     this.events.append({
       turn: this.state.turn,
