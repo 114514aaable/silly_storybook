@@ -1442,13 +1442,70 @@ function applyTheme() {
     },
   };
 
+  const EMBED_FRAMES = new Map();
+
   function mountWindowContent(el, id) {
     const meta = winCore.REGISTRY?.get?.(id);
     const key = meta?.content ?? id;
+    if (!hookEnabled(meta, key)) return;
     const hook = WINDOW_CONTENTS[key];
     if (!hook || el.dataset.mounted === '1') return;
     hook.mount?.(el, {});
     el.dataset.mounted = '1';
+  }
+
+  function hookEnabled(meta, key) {
+    if (!meta) return false;
+    if (meta.kind === 'embed') return false;
+    return Boolean(WINDOW_CONTENTS[key]);
+  }
+
+  function mountEmbed(el, id) {
+    const meta = winCore.REGISTRY?.get?.(id);
+    if (!meta || meta.kind !== 'embed' || el.dataset.mounted === '1') return;
+    const frame = document.createElement('iframe');
+    frame.className = 'embed-frame';
+    frame.src = meta.src ?? 'about:blank';
+    frame.sandbox = 'allow-scripts';
+    frame.title = meta.title;
+    el.appendChild(frame);
+    EMBED_FRAMES.set(id, frame);
+    el.dataset.mounted = '1';
+
+    window.addEventListener('message', (event) => {
+      if (event.source !== frame.contentWindow) return;
+      const data = event.data ?? {};
+      if (data.type === 'ready') sendEmbedState(frame);
+      if (data.type === 'command' && data.command) sendCommand(data.command);
+    });
+
+    frame.addEventListener('load', () => sendEmbedState(frame));
+  }
+
+  function embedPacket() {
+    if (!state.view) return null;
+    return {
+      type: 'state',
+      contentId: state.contentId,
+      sceneId: state.view.sceneId,
+      sceneTitle: state.view.sceneTitle,
+      time: state.view.scene?.time ?? null,
+      clues: (state.view.clues ?? []).map((clue) => ({ id: clue.id, name: clue.name })),
+      flags: (state.view.flags ?? []).map((flag) => ({ key: flag.key, value: flag.value, label: flag.label })),
+      entities: (state.view.scene?.entities ?? []).map((entity) => ({ id: entity.id, name: entity.name, kind: entity.kind, at: entity.at })),
+      choices: (state.view.choices ?? []).map((choice) => ({ id: choice.id, label: choice.label, kind: choice.kind })),
+      paused: state.paused,
+    };
+  }
+
+  function sendEmbedState(frame) {
+    const packet = embedPacket();
+    if (!packet) return;
+    frame.contentWindow?.postMessage(packet, '*');
+  }
+
+  function broadcastEmbedState() {
+    for (const frame of EMBED_FRAMES.values()) sendEmbedState(frame);
   }
 
   function winEl(id) {
@@ -1847,8 +1904,9 @@ function applyTheme() {
     for (const id of winCore.WINDOW_IDS) {
       const el = winEl(id);
       if (!el) continue;
-      mountWindowContent(el, id);
       const def = winCore.REGISTRY?.get?.(id);
+      if (def?.kind === 'embed') mountEmbed(el, id);
+      else mountWindowContent(el, id);
       if (def?.frameless) {
         el.classList.add('is-frameless');
         continue;
@@ -2049,6 +2107,7 @@ function applyTheme() {
     if (state.map) renderMapWindows();
     if (state.questbook) renderQuestbook();
     renderClock();
+    broadcastEmbedState();
 
     document.addEventListener('click', closeWinManager);
     document.addEventListener('click', closeLocator);

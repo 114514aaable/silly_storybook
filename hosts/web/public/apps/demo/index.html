@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>演示应用</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: #0b0f14;
+    color: #cfd9e4;
+    font: 12px/1.5 "Microsoft YaHei", sans-serif;
+    padding: 12px;
+    box-sizing: border-box;
+    overflow: auto;
+  }
+  h2 { margin: 0 0 8px; font-size: 14px; color: #e8f1fa; }
+  pre { margin: 0 0 10px; padding: 8px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); overflow: auto; max-height: 60%; }
+  button { padding: 4px 10px; border: 1px solid rgba(255,255,255,.2); background: none; color: #cfd9e4; cursor: pointer; }
+</style>
+</head>
+<body>
+<h2>演示应用（iframe / 状态包）</h2>
+<pre id="state">等待状态包…</pre>
+<button id="wait" type="button">向宿主发 command: wait</button>
+<script>
+  const stateBox = document.getElementById('state');
+  let lastPacket = null;
+
+  window.addEventListener('message', (event) => {
+    const data = event.data || {};
+    if (data.type !== 'state') return;
+    lastPacket = data;
+    stateBox.textContent = JSON.stringify({
+      contentId: data.contentId,
+      sceneId: data.sceneId,
+      sceneTitle: data.sceneTitle,
+      time: data.time,
+      paused: data.paused,
+      entities: data.entities,
+      choices: data.choices,
+    }, null, 2);
+  });
+
+  document.getElementById('wait').addEventListener('click', () => {
+    window.parent.postMessage({ type: 'command', command: { kind: 'wait' } }, '*');
+  });
+
+  window.parent.postMessage({ type: 'ready' }, '*');
+</script>
+</body>
+</html>

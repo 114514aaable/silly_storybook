@@ -44,3 +44,13 @@ test('windows-core 的默认摆位来自注册表', () => {
     assert.equal(win.vis, def.defaultVisible);
   }
 });
+
+test('embed 窗口：kind=embed 且带 src', () => {
+  const reg = builtinWindows();
+  const demo = reg.get('demo');
+  assert.equal(demo.kind, 'embed');
+  assert.equal(demo.src, './apps/demo/index.html');
+  const def = defineWindow({ id: 'x', title: 'X', kind: 'embed', src: './x.html' });
+  assert.equal(def.kind, 'embed');
+  assert.equal(def.src, './x.html');
+});

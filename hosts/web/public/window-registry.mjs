@@ -25,6 +25,8 @@ export function defineWindow(def = {}) {
     defaultVisible: def.defaultVisible !== false,
     defaultMin: Boolean(def.defaultMin),
     frameless: def.frameless === true,
+    kind: def.kind === 'embed' ? 'embed' : 'panel',
+    src: typeof def.src === 'string' ? def.src : null,
     content: typeof def.content === 'string' && def.content ? def.content : def.id,
     z: Number.isFinite(def.z) ? def.z : 3,
   });
@@ -68,5 +70,6 @@ export function builtinWindows() {
     { id: 'minimap', title: '小地图', icon: '◇', defaultRect: { x: 1180, y: 520, w: 300, h: 240 }, defaultVisible: true, z: 7 },
     { id: 'quest', title: '任务书', icon: '⟐', defaultRect: { x: 340, y: 120, w: 380, h: 480 }, defaultVisible: false, z: 6 },
     { id: 'clock', title: '钟', icon: '◷', defaultRect: { x: 48, y: 14, w: 220, h: 70 }, defaultVisible: true, frameless: true, z: 8 },
+    { id: 'demo', title: '演示应用', icon: '▦', defaultRect: { x: 700, y: 200, w: 420, h: 300 }, defaultVisible: false, kind: 'embed', src: './apps/demo/index.html', z: 7 },
   ]);
 }
