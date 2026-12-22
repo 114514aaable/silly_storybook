@@ -1488,6 +1488,137 @@ function applyTheme() {
         el.appendChild(body);
       },
     },
+    stress: {
+      mount(el) {
+        const root = document.createElement('div');
+        root.className = 'stress-root';
+        root.innerHTML = `
+          <div class="stress-bar">
+            <button type="button" id="stressStart">启动子程序</button>
+            <button type="button" id="stressStop" disabled>停止</button>
+            <button type="button" id="stressPing" disabled>母程序点击子程序</button>
+            <button type="button" id="stressBurst" disabled>母程序连发 5 次</button>
+            <span class="stress-status" id="stressStatus">子程序未启动</span>
+          </div>
+          <div class="stress-host-log" id="stressHostLog" aria-live="polite"></div>
+          <iframe class="stress-frame" id="stressFrame" sandbox="allow-scripts allow-same-origin" title="压力测试子程序"></iframe>`;
+        el.appendChild(root);
+
+        const frame = root.querySelector('#stressFrame');
+        const startButton = root.querySelector('#stressStart');
+        const stopButton = root.querySelector('#stressStop');
+        const pingButton = root.querySelector('#stressPing');
+        const burstButton = root.querySelector('#stressBurst');
+        const statusNode = root.querySelector('#stressStatus');
+        const logNode = root.querySelector('#stressHostLog');
+        let childOrigin = null;
+        let parentSeq = 0;
+        let childReady = false;
+
+        function append(text) {
+          const line = document.createElement('div');
+          line.className = 'stress-log-line';
+          line.textContent = '[母程序 ' + new Date().toLocaleTimeString() + '] ' + text;
+          logNode.appendChild(line);
+          logNode.scrollTop = logNode.scrollHeight;
+          while (logNode.children.length > 200) logNode.firstElementChild.remove();
+        }
+
+        function setStatus(text) {
+          statusNode.textContent = text;
+        }
+
+        function setOnline(online) {
+          childReady = online;
+          pingButton.disabled = !online;
+          burstButton.disabled = !online;
+        }
+
+        function envelope(type, payload, id) {
+          const message = { protocol: 'storybook-window/1', channel: 'stress', type, payload: payload ?? {} };
+          if (id) message.id = id;
+          return message;
+        }
+
+        function sendToChild(type, payload, id) {
+          if (!childOrigin || !frame.contentWindow) return false;
+          frame.contentWindow.postMessage(envelope(type, payload, id), childOrigin);
+          return true;
+        }
+
+        window.addEventListener('message', (event) => {
+          if (event.source !== frame.contentWindow) return;
+          if (childOrigin && event.origin !== childOrigin) return;
+          const data = event.data ?? {};
+          if (data.protocol !== 'storybook-window/1' || data.channel !== 'stress') return;
+
+          if (data.type === 'ready') {
+            setOnline(true);
+            setStatus('子程序已就绪');
+            append('收到子程序 ready（' + event.origin + '）');
+          } else if (data.type === 'child-click') {
+            append('收到子程序点击 ' + data.id + '：' + JSON.stringify(data.payload));
+            sendToChild('parent-ack', { ack: data.id, at: Date.now() }, data.id);
+            append('已向子程序回执 parent-ack ' + data.id);
+          } else if (data.type === 'child-ack') {
+            append('收到子程序确认 child-ack ' + data.id + '：' + JSON.stringify(data.payload));
+          }
+        });
+
+        startButton.addEventListener('click', async () => {
+          startButton.disabled = true;
+          append('请求启动子程序…');
+          try {
+            const info = await api('/api/lab/stress/start', {});
+            childOrigin = new URL(info.url).origin;
+            setOnline(false);
+            frame.src = info.url;
+            setStatus('子程序启动中…');
+            append('子程序已启动：' + info.url + '（pid ' + info.pid + (info.reused ? '，复用' : '') + '）');
+            stopButton.disabled = false;
+          } catch (error) {
+            append('启动失败：' + error.message);
+            setStatus('启动失败');
+            toast('启动压力测试失败：' + error.message);
+          } finally {
+            startButton.disabled = false;
+          }
+        });
+
+        stopButton.addEventListener('click', async () => {
+          stopButton.disabled = true;
+          try {
+            await api('/api/lab/stress/stop', {});
+            append('已停止子程序');
+            setStatus('子程序已停止');
+          } catch (error) {
+            append('停止失败：' + error.message);
+          }
+          childOrigin = null;
+          setOnline(false);
+          frame.src = 'about:blank';
+          stopButton.disabled = true;
+        });
+
+        pingButton.addEventListener('click', () => {
+          if (!childReady) return;
+          const id = 'p' + (++parentSeq);
+          append('母程序：我点击了子程序（' + id + '）');
+          sendToChild('parent-click', { at: Date.now(), by: 'host' }, id);
+        });
+
+        burstButton.addEventListener('click', () => {
+          if (!childReady) return;
+          for (let i = 0; i < 5; i += 1) {
+            const id = 'p' + (++parentSeq);
+            append('母程序：连发点击（' + id + '）');
+            sendToChild('parent-click', { at: Date.now(), by: 'host', burst: i + 1 }, id);
+          }
+        });
+
+        append('窗口已就绪。点击「启动子程序」会开始一个独立 Node 进程。');
+      },
+    },
     codex: {
       mount(el) {
         el.classList.add('codex-panel');

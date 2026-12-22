@@ -11,7 +11,9 @@
  */
 
 import http from 'node:http';
+import { spawn } from 'node:child_process';
 import { appendFile, readFile, writeFile } from 'node:fs/promises';
+import net from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -64,6 +66,7 @@ const SAVE_DIR = path.join(HERE, '.saves');
 const SETTINGS_PATH = path.join(HERE, 'settings.json');
 const CODEX_ROOT = path.join(HERE, '..', '..', 'worlds');
 const WINDOW_CONFIG = path.join(HERE, '..', 'desktop', 'window.json');
+const STRESS_APP = path.join(HERE, 'lab', 'stress-app.mjs');
 
 const WINDOW_PRESETS = [
   { width: 1280, height: 800 },
@@ -73,6 +76,83 @@ const WINDOW_PRESETS = [
 ];
 
 const DEFAULT_WINDOW = WINDOW_PRESETS[0];
+
+function allocateLocalPort() {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.unref();
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+}
+
+async function waitForHealth(url, timeoutMs = 12000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(`${url}health`, { signal: AbortSignal.timeout(500) });
+      if (response.ok) return true;
+    } catch {
+      // 还没起来
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  return false;
+}
+
+/** 实验性：按需启动一个独立 Node 子程序（压力测试 mod）。 */
+function createLabWorker() {
+  let child = null;
+  let info = null;
+
+  async function start() {
+    if (child && child.exitCode === null && info) return { ...info, reused: true };
+
+    const port = await allocateLocalPort();
+    const proc = spawn(process.execPath, [STRESS_APP, '--port', String(port)], {
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+      windowsHide: true,
+    });
+    child = proc;
+    proc.stdout.resume();
+    proc.stderr.resume();
+    proc.once('exit', () => {
+      if (child === proc) {
+        child = null;
+        info = null;
+      }
+    });
+
+    const url = `http://127.0.0.1:${port}/`;
+    const healthy = await waitForHealth(url);
+    if (!healthy) {
+      try { proc.kill(); } catch { /* 忽略 */ }
+      throw new Error('压力测试子程序未能通过健康检查');
+    }
+
+    info = { port, url, pid: proc.pid, startedAt: Date.now() };
+    return { ...info, reused: false };
+  }
+
+  function stop() {
+    if (child) {
+      try { child.kill(); } catch { /* 忽略 */ }
+    }
+    child = null;
+    info = null;
+  }
+
+  function status() {
+    return child && child.exitCode === null && info
+      ? { running: true, ...info }
+      : { running: false };
+  }
+
+  return { start, stop, status };
+}
 
 const STATIC_FILES = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
@@ -442,6 +522,7 @@ export function createServer(options = {}) {
   };
 
   let app = createApp(args.seed, args.saveDir);
+  const lab = createLabWorker();
 
   const server = http.createServer(async (request, response) => {
     try {
@@ -456,6 +537,28 @@ export function createServer(options = {}) {
       if (url.pathname === '/favicon.ico') {
         response.writeHead(204);
         response.end();
+        return;
+      }
+
+      // --- 实验性压力测试 mod：独立子程序、按需启动、端口由宿主分配 ---
+      if (request.method === 'GET' && url.pathname === '/api/lab/stress/status') {
+        sendJson(response, 200, { ok: true, ...lab.status() });
+        return;
+      }
+      if (request.method === 'POST' && url.pathname === '/api/lab/stress/start') {
+        await readJsonBody(request);
+        try {
+          const info = await lab.start();
+          sendJson(response, 200, { ok: true, running: true, ...info });
+        } catch (error) {
+          sendJson(response, 500, { error: { code: 'lab.start_failed', message: error.message } });
+        }
+        return;
+      }
+      if (request.method === 'POST' && url.pathname === '/api/lab/stress/stop') {
+        await readJsonBody(request);
+        lab.stop();
+        sendJson(response, 200, { ok: true, running: false });
         return;
       }
 
@@ -866,6 +969,7 @@ export function createServer(options = {}) {
       sendJson(response, status, { error: { code: error.code ?? 'web.bad_request', message: error.message } });
     }
   });
+  server.on('close', () => lab.stop());
 
   return {
     server,

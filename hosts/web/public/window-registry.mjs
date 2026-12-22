@@ -71,5 +71,6 @@ export function builtinWindows() {
     { id: 'quest', title: '任务书', icon: '⟐', defaultRect: { x: 340, y: 120, w: 380, h: 480 }, defaultVisible: false, z: 6 },
     { id: 'clock', title: '钟', icon: '◷', defaultRect: { x: 48, y: 14, w: 220, h: 70 }, defaultVisible: true, frameless: true, z: 8 },
     { id: 'demo', title: '演示应用', icon: '▦', defaultRect: { x: 700, y: 200, w: 420, h: 300 }, defaultVisible: false, kind: 'embed', src: './apps/demo/index.html', z: 7 },
+    { id: 'stress', title: '压力测试', icon: '⚡', defaultRect: { x: 620, y: 130, w: 820, h: 620 }, defaultVisible: false, z: 7 },
   ]);
 }
