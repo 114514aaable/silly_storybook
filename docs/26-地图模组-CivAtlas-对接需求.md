@@ -1,20 +1,33 @@
 # 26 地图模组（CivAtlas）对接：现状回答与第一版需求
 
-- 日期：2026-12-23
-- 对象：外部地图 AI / CivAtlas 工程侧 ↔ Storybook（文字酒馆）工程侧
-- 状态：需求与协议草案，未实现
-- 相关：[23-窗口与数据包.md](23-窗口与数据包.md)、[10-资源包机制.md](10-资源包机制.md)、[25-全局UI皮肤规范.md](25-全局UI皮肤规范.md)
+- 日期：2026-12-23（按 CivAtlas 实际情况修订）
+- 对象：CivAtlas 工程侧 ↔ Storybook（文字酒馆）工程侧
+- 状态：合作总纲，未实现
+- 相关：[23-窗口与数据包.md](23-窗口与数据包.md)、[25-全局UI皮肤规范.md](25-全局UI皮肤规范.md)、[27-通用窗口契约.md](27-通用窗口契约.md)、[28-本地云电脑.md](28-本地云电脑.md)
 
 ---
 
 ## 0. 结论先说
 
 ```text
-酒馆本体 = Storybook（MIT 代码；故事内容另按 CC-BY-NC-SA 4.0）
-地图是独立可选模组；CivAtlas 通过 iframe / 本地 HTTP 服务外接
-核心不依赖 CivAtlas、不复制 AGPL 代码、不内嵌其数据模型
-第一版只读：能看、能切年份、能选国家/城市看详情；不写历史、不写地形、不写世界
+酒馆本体 = Storybook（代码 MIT；故事内容另按 CC-BY-NC-SA 4.0）
+地图是独立可选模组，不装也能玩；CivAtlas 独立运行，经 iframe 接入
+第一版只读：不改历史、不改时间、不改存档；不替换原有大地图/小地图
+CivAtlas 现状 = 纯前端 Vite 应用：
+  · 没有稳定本地 HTTP API（pnpm dev / vite preview 只是页面服务）
+  · 还没有 storybook-map/1 握手（需要新增 ?embed=storybook 最小嵌入模式）
+  · 没有跨应用稳定 worldId（靠 seed/参数/场景/本地保存/分享链接）
+  · 许可证 = AGPL-3.0-only；地图数据的许可证未单独确认
 ```
+
+第一版允许两种形态：
+
+```text
+模式 A  bare iframe：无握手，纯窗口嵌入；CivAtlas 内部自己完成一切
+模式 B  storybook-map/1 桥：CivAtlas 新增 ?embed=storybook 最小只读桥后的增强形态
+```
+
+**握手是增强，不是打开地图窗口的前提。** 不要把任何一方写成"已有 API / 已能握手"。
 
 ---
 
@@ -26,315 +39,368 @@
 
 ```text
 玩法包 / 活动包（PACK_CATALOG）
-  - activity.lockpick、activity.cook 等，静态注册
-  - 设置里可以开关；content 可以声明 packs.requires / suggests
-  - 只影响内容可用性，不能注入窗口、UI 或代码
+  · activity.lockpick、activity.cook 等，静态注册
+  · 设置里可以开关；content 可以声明 packs.requires / suggests
+  · 只影响内容可用性，不能注入窗口、UI 或代码
 
 窗口
-  - window-registry.mjs 静态注册（id/title/icon/defaultRect/kind/src…）
-  - kind: 'panel'（同页面 DOM）或 'embed'（iframe）
-  - 没有"运行时安装/卸载一个 UI 模块"的机制
+  · window-registry.mjs 静态注册（id/title/icon/defaultRect/kind/src…）
+  · kind: 'panel'（同页面 DOM）或 'embed'（iframe）
+  · 没有"运行时安装/卸载一个 UI 模块"的机制
 ```
 
-所以如果要"不装地图模组也能玩、装了才完整、卸载不破坏本体"，需要在酒馆侧补一个**极薄的声明式可选模块机制**：读取可选的模块描述文件（窗口 + iframe 地址 + 协议版本），不存在就不创建窗口。核心只认识"外部地图窗口"这个通用概念，不认识 CivAtlas。**这个机制还没做，是本次合作中酒馆侧的工作项。**
+"不装地图模组也能玩、装了才完整、卸载不破坏本体"需要酒馆侧补一个**声明式可选窗口模块机制**（见 [27](27-通用窗口契约.md) / [28](28-本地云电脑.md)）；核心不认识 CivAtlas。
 
 ### 1.2 能不能放独立面板？
 
-**能。** 已有 `kind: 'embed'` 的 iframe 窗口：
+**能。** 已有 `kind: 'embed'` 的 iframe 窗口：独立窗口、可拖动/缩放/最小化、默认隐藏，可从左上角 ◎ 或右上「窗口」打开；`/apps/*` 已有静态服务。示例：`apps/demo/index.html`、`apps/synthesis/`。
 
-```text
-注册：{ id, title, icon, defaultRect, defaultVisible, kind:'embed', src, z }
-效果：独立窗口、可拖动/缩放/最小化、默认隐藏，可从左上角 ◎ 定位或右上「窗口」打开
-文件：hosts/web/public/apps/<id>/... 由 /apps/* 静态服务提供
-```
-
-示例：`apps/demo/index.html`（iframe + postMessage），以及现有合成台 `apps/synthesis/`。
-
-限制：
-
-```text
-iframe sandbox 默认是 allow-scripts（不透明源）
-  可用于纯前端应用 + postMessage；
-  但 localStorage / IndexedDB / ES module / 直接 fetch 本机 API 可能受限。
-所以"直接嵌入 CivAtlas 自己的页面"需要确认它能接受这种 sandbox，或调整 iframe 的 sandbox 策略。
-```
+限制：现有 embed iframe 的 sandbox 是 `allow-scripts`（不透明源），对 CivAtlas 不够——详见 §4.1。
 
 ### 1.3 本地页面用 iframe 还是服务接口？
 
-**两者都可以，但职责不同：**
+**第一版只走 iframe + postMessage，不要依赖 HTTP API。**
 
 ```text
-iframe / WebView：负责"显示地图界面"
-服务接口（本地 HTTP）：负责"拿地图数据 / 切换年份 / 查询详情"（如需程序化访问）
+CivAtlas 目前是纯前端 Vite 应用：
+  pnpm dev / vite preview 只是把页面供出来
+  没有单独后端、没有鉴权、CORS、数据端点
+  → 不能把"调用 CivAtlas API"写成已有能力
 
-当前已有的 iframe 桥（storybook 通用 embed）：
-  宿主 → iframe：{ type:'state', ... }（游戏状态快照）
-  iframe → 宿主：{ type:'ready' }、{ type:'command', command }（交给游戏引擎）
-  这个桥是给"玩法应用"用的，不是地图协议；不能直接拿来做 CivAtlas 协议。
+Storybook 现有 iframe 桥（storybook 通用 embed）：
+  宿主 → iframe：{ type:'state', ... }（游戏状态包）
+  iframe → 宿主：{ type:'ready' }、{ type:'command', command }
+  → 这是玩法应用桥，不是地图协议；不能拿来当 CivAtlas 接口
 
-当前没有：
-  · 通用的地图上下文接口（world/year/selection/chronicle）
-  · Storybook 对外的 CORS 代理
-  · 国家/民族/州/城市的数据模型
-  · CivAtlas 的任何集成代码
+Storybook 目前没有：
+  · 通用地图上下文接口
+  · 国家/民族/州/城市数据模型
+  · CORS 代理
+  · CivAtlas 集成代码
 ```
 
-**推荐的第一版形态：**
+推荐：
 
 ```text
-Storybook 本地服务（127.0.0.1，MIT）
-  └─ 可选地图模组（独立目录/包，可整体不装；装 CivAtlas 时按 AGPL-3.0 发布）
-       ├─ 一个 iframe 窗口（"世界地图"）
-       └─ 一个只读的地图协议适配层（声明式配置 + 少量胶水代码）
-CivAtlas：独立本地服务 / 独立页面（AGPL-3.0，自己的进程与许可）
+CivAtlas 作为独立页面（本地 Vite dev/preview 或它的构建产物）运行
+Storybook 用"世界地图"可选窗口 iframe 指过去
+需要联动时再实现 storybook-map/1 最小只读桥
 ```
 
-**不建议**把 CivAtlas 源码或它的数据模型复制进 Storybook 的 MIT 核心，也不建议让核心启动时硬依赖 CivAtlas。
+若页面不能被 iframe，退化为：独立窗口打开（按钮），或以后由 Storybook 端做没有 AGPL 代码的适配页（需要 CivAtlas 提供可用接口才行，第一版不假设）。
 
 ---
 
 ## 2. 职责边界（修订版）
 
-### 2.1 Storybook 本体（MIT 代码）
+### 2.1 Storybook 本体（代码 MIT）
 
 ```text
 负责：
-  · 通用地图接口：只定义"宿主可以提供什么、可以收到什么"
-      contentId / contentTitle / locale / theme
-      calendar（可选，当前官方书没有年份）
-      selection（可选，只读回显）
-      chronicle（可选，只读事件上下文；第一版可为空）
-  · 空状态 / 文字兜底：没有模组、服务未启动、世界无地图时给出说明
-  · 可选窗口的声明式挂载（本次要补的薄机制）
-  · 当前故事的标识与时间投影（day/phase/tick；年份是可选的）
+  · 通用地图窗口接口：宿主可提供什么、可接收什么（见 27）
+  · 空状态 / 文字兜底：无模组、服务未启动、世界未映射
+  · 可选窗口的声明式挂载
+  · 当前故事标识与时间投影（day/phase/tick）；年份是可选的 calendar
 
 不负责：
   · 国家、民族、州、城市、年份、编年史的数据与存储
   · 地图绘制、历史地理数据、CivAtlas 协议实现
-  · 把地图选择写回世界/历史/地形
+  · 把地图选择写回世界/历史/地形/时间
 ```
 
-重要事实：**Storybook 现有的"大地图 / 小地图"是故事节点与地点坐标图，不是世界历史地图。** 它们属于官方世界现有功能，不应被 CivAtlas 覆盖或替换；CivAtlas 应是一个**新增的可选「世界地图」窗口**，缺省时原地图完全不受影响。
-
-另外：当前 Storybook 的世界时间是 `day / phase / tick`，**没有公历年份**。第一版不要把"同步年份"做成核心的硬性前提：
+两个重要事实：
 
 ```text
-· 如果世界提供了 calendar，{ year, label? } 会随上下文发给地图模组
-· 官方书目前没有 calendar → 上下文里 calendar = null
-· 地图模组可以自行显示/选择自己的年份，并明确标注"年份未与酒馆同步"
-· "切年份刷新信息"是 CivAtlas 自身能力；除非以后世界书提供年份映射，否则不回写酒馆时间
+1 现有"大地图/小地图"是故事节点与地点坐标图，不是历史世界地图；
+  CivAtlas 是新增的可选「世界地图」窗口，不替换它们。
+2 Storybook 世界时间是 day/phase/tick，没有公历年份；官方书也没有 calendar。
+  第一版不要求年份同步：
+    世界书提供 calendar → 可选传给地图
+    没有 → context.calendar = null，地图自己的年份并标注"年份未与酒馆同步"
+  setYear 只作为以后有 calendar 时使用。
 ```
 
 ### 2.2 地图模组（可选、独立发布）
 
 ```text
 负责：
-  · 自己的窗口声明、页面（内嵌在 iframe）或启动参数
-  · 连接 CivAtlas：加载世界、显示地图、切换年份、显示国家/民族/州/城市/编年史
-  · 把 Storybook 的 contentId/contentTitle 映射到 CivAtlas 的 worldId
-  · 把当前年份/选择以只读事件回传（可选）
+  · 自己的窗口声明、embed URL 或启动配置
+  · CivAtlas 的接入：打开页面、只读运行、嵌入模式
+  · world 映射表：contentId → CivAtlas 的 seed/场景/世界文件/分享链接
+      映射不到 → 明确显示"未映射"，绝不自动猜
+  · 把当前世界/年份/选择以只读事件回传（有桥时）
   · CivAtlas 不可用时的错误与重试界面
 
 不负责：
-  · 修改 Storybook 的游戏状态、时间、存档
+  · 修改 Storybook 游戏状态、时间、存档
   · 进入 Storybook 的 MIT 源文件；不 import 进内核
 ```
 
-### 2.3 CivAtlas（AGPL-3.0，外部项目）
+### 2.3 CivAtlas（外部项目）
 
 ```text
-负责：
-  · 世界、年份、国家、民族、州、城市、编年史等数据与地图交互
-  · 自己的许可证与网络服务义务（AGPL 第 13 条等）
-  · 保持独立进程/独立许可边界
+现状：
+  · 纯前端 Vite 应用，没有单独后端/HTTP API
+  · 世界靠 seed + 参数、场景、本机保存、分享链接
+  · 许可证：AGPL-3.0-only
+  · 源码/素材里的第三方数据许可未单独声明
+职责：
+  · 自己的世界、年份、国家、民族、州、城市、编年史数据与交互
+  · 自己遵守 AGPL-3.0-only 与第三方素材许可
+  · 可选新增 ?embed=storybook 只读嵌入模式（第一版增强项）
 ```
 
 ---
 
-## 3. 必须做/可以以后做
+## 3. 第一版范围
 
-### 第一版必做（只读）
+### 3.1 必做（只读）
 
 ```text
-1 打开一个「世界地图」可选窗口（iframe）
-2 显示当前世界（至少 contentId/title 的映射或明确说明）
-3 显示 CivAtlas 的当前年份；能切换年份并刷新国家/民族/州/城市/编年史
-4 点选国家/城市能看到详情
-5 模组不可用/未装/无地图时：文字兜底，核心流程不受影响
-6 可选回传 selection（只读展示/记日志），不写游戏状态
-7 完整许可声明与源码对应
+A 基础（必须）
+  □ 一个可选「世界地图」窗口（iframe），不装不影响游戏
+  □ 可配置的 CivAtlas 页面地址（CivAtlas 自己跑起来；Vite dev/preview 均可）
+  □ 无握手时：标题、载入失败/未映射文字兜底
+  □ 原有大地图/小地图完全不变
+
+B 最小握手（若 CivAtlas 提供 ?embed=storybook）
+  □ 页面只读运行，隐藏编辑/导入入口
+  □ CivAtlas → 宿主：ready / state / selection / error
+  □ 宿主 → CivAtlas：context / setYear
+  □ selection 仅只读展示，不写回酒馆
 ```
 
-### 明确不做（第一版）
+### 3.2 明确不做（第一版）
 
 ```text
+✗ 调用不存在的 CivAtlas HTTP API
 ✗ 修改世界历史、编年史、地形、人口、政治
 ✗ 把地图年份写进游戏时间或存档
-✗ 从地图写入 Storybook 的事实/时钟/线索/任务
-✗ 让 Storybook 核心直接依赖 CivAtlas API 或数据库
+✗ 从地图写入 Storybook 事实/时钟/线索/任务
+✗ 让 Storybook 核心依赖 CivAtlas
 ✗ 复制 CivAtlas 代码或数据进 MIT 目录
-✗ 替换现有的故事节点地图（大地图/小地图）
+✗ 替换内置故事节点地图
+✗ 自动从 contentId 推导 CivAtlas 世界
 ```
 
-### 可以以后做
+### 3.3 以后
 
 ```text
-· 双向同步：玩家在 Storybook 世界书里选中的国家/城市 → 地图聚焦（需要世界书先有国家/城市标识）
-· 世界书提供 calendar / chronicle，事件按年出现在地图上下文
-· 地图选择只读回显到 Storybook 记录栏
-· 多地图提供者（不只 CivAtlas）
+· 世界书提供 calendar / chronicle，与地图只读同步
+· 酒馆内选中的国家/城市 → 地图聚焦（需世界书先有这些标识）
+· 多地图提供者
 ```
 
 ---
 
-## 4. 第一版协议草案（与 CivAtlas 解耦）
+## 4. 第一版方案
 
-### 4.1 窗口与传输
-
-```text
-窗口：新增可选窗口（建议 id: 'atlas'，标题「世界地图」）
-来源：模块声明的 iframe src，或 Storybook 适配页（取决于 CivAtlas 是否支持跨源 iframe / postMessage）
-传输：window.postMessage（iframe）或 WebView2 web message；不共享 DOM，不共享 JS 上下文
-协议名：storybook-map/1（版本号写死在封包中）
-```
-
-关于 iframe 跨源的真实限制，需 CivAtlas 侧确认：
+### 4.1 两种模式
 
 ```text
-· 页面是否允许被 iframe（X-Frame-Options / CSP frame-ancestors）
-· 页面是否能在 sandbox 中运行（是否依赖 localStorage/IndexedDB/cookies/ES module）
-· 是否可接受真实 origin sandbox（allow-same-origin），或愿意提供一个 postMessage 适配入口
-· CivAtlas 本地服务的端口、启动方式、认证与 CORS 设置
+模式 A：bare iframe（无握手）
+  窗口描述只有 iframe 地址
+  地图窗口就是 CivAtlas 页面；年份/选择/编年史都在 CivAtlas 内操作
+  宿主不知道地图内部状态
+  → 这是第一版最后的保证，不依赖 CivAtlas 改代码
+
+模式 B：storybook-map/1（最小握手）
+  需要 CivAtlas 新增 ?embed=storybook：
+    只读运行；换年份通过内部 UI；发送 ready/state/selection/error；
+    接收 context/setYear；不写酒馆
+  宿主声明 protocols: ['storybook-map/1'] 才启用；握手失败仍可显示 iframe
 ```
 
-**如果 CivAtlas 页面不能直接 iframe**：走备选方案——由 Storybook 提供同源适配页，适配页通过 CivAtlas 的本地 HTTP API 取数；或退化为"在新窗口打开地图"的按钮，不影响主流程。
+### 4.2 iframe sandbox 与来源
 
-### 4.2 封包形状
+现有玩法 embed 固定 `sandbox="allow-scripts"`，**不要直接套给 CivAtlas**：
+
+```text
+CivAtlas 是 Vite 前端，会用到浏览器存储（存不了会退内存，但保存会丢）
+还可能有 ES module / HMR / WebSocket
+若不透明源 → localStorage/IndexedDB 等不可用
+```
+
+地图窗口需要单独的信任级别：
+
+```text
+trusted-local（推荐给 CivAtlas 本地页面）
+  sandbox: allow-scripts allow-same-origin
+  让它以自己的 origin 运行（例如独立端口）
+  不要把它同源代理到 Storybook 下——allow-scripts+allow-same-origin
+  同源时等于沙箱失效
+untrusted
+  默认 allow-scripts，不给存储
+```
+
+部署注意（需要 CivAtlas / 使用者确认）：
+
+```text
+· Vite dev / vite preview 是否带 X-Frame-Options / CSP frame-ancestors
+· 端口是否固定（origin 变了存储就换一份）
+· ?embed=storybook 下隐藏编辑入口、只读
+· 页面在 iframe 中 HMR/WebSocket 是否正常
+· 如果将来要打包 CivAtlas 构建产物，AGPL/源码随包方式另议
+```
+
+### 4.3 握手封包（storybook-map/1，草案）
+
+```json
+{ "protocol": "storybook-map/1", "type": "context", "id": "可选", "payload": { } }
+```
+
+宿主 → 地图：
 
 ```json
 {
   "protocol": "storybook-map/1",
   "type": "context",
-  "id": "可选：请求/响应配对 id",
-  "payload": {}
+  "payload": {
+    "contentId": "tavern",
+    "contentTitle": "酒馆的一夜",
+    "locale": "zh-CN",
+    "worldRef": null,
+    "theme": { "skin": "default" },
+    "calendar": null,
+    "selection": null,
+    "chronicle": null
+  }
 }
 ```
 
-宿主（Storybook）→ 地图：
-
-```text
-ready/init 不要求；地图加载完发 ready，宿主回发 context
-type: 'context'
-payload: {
-  contentId, contentTitle,
-  locale: 'zh-CN',
-  theme: { skin?: string, accent?: string },        // 可选，地图可忽略
-  calendar: { year?: number, label?: string } | null, // 官方书目前为 null
-  selection: { kind, id, name } | null,             // 第一版一般为 null
-  chronicle: [{ year?: number, title, text, tags?: string[] }] | null // 第一版可空
-}
-
-type: 'setYear'   payload: { year }                // 可选：宿主主动要求地图跳到某年
-type: 'select'    payload: { kind, id, name }      // 可选：宿主选中的国家/城市（以后做）
-type: 'visibility' payload: { visible }            // 可选
+```json
+{ "protocol": "storybook-map/1", "type": "setYear", "payload": { "year": 1215 } }
 ```
 
 地图 → 宿主：
 
 ```text
-type: 'ready'        // 页面就绪，可接收 context
-type: 'state'        payload: { world?: {id,title}, year?: number|null, selection?: ..., layers?: ... }
-type: 'selection'    payload: { kind:'country'|'city'|'ethnicity'|'state', id, name, year?, detail? }
-type: 'error'        payload: { code, message, retryable? }
+type: 'ready'        可以是空 payload
+type: 'state'        { year?, worldLabel?, selection? }
+type: 'selection'    { kind: 'country'|'city'|'ethnicity'|'state', id, name, detail? }
+type: 'error'        { code, message, retryable? }
 ```
 
-协议规则：
+规则：
 
 ```text
-· 未知 type/payload 字段必须被忽略（向前兼容）
-· 带 id 的消息必须原 id 回应
-· 地图模组永远不写 Storybook 状态；selection 只用于只读展示/日志
-· 封包只发协议字段，不发密钥、不整包发送完整故事记录
-· 地图数据（国家列表/编年史）由地图内部向 CivAtlas 获取，不必经 Storybook 转发
+· 未知 type/字段忽略；带 id 的请求原 id 回应；版本写在 protocol 里
+· context.calendar 没有就是 null，不要求假年份
+· selection 只读；宿主不因 selection 修改游戏状态
+· 地图内部数据不经过 Storybook 转发
+· 握手失败/无响应：保留 iframe + 降级提示，不阻塞游戏
 ```
 
-### 4.3 模组描述（Storybook 侧要新增的薄机制）
+### 4.4 worldId 映射（由地图模组维护）
+
+```text
+CivAtlas 没有跨应用稳定 worldId：靠 seed+参数、场景、本机保存或分享链接
+映射表放在地图模组配置中，例如：
+
+contentId → {
+  url: 'http://127.0.0.1:5173/?seed=...&scene=...&embed=storybook',
+  label: '卡法拉萨',
+  date: '...'
+}
+```
+
+- 宿主只传 contentId/contentTitle/可选 worldRef；不推导、不猜 seed；
+- 模组负责构造 CivAtlas URL；
+- 映射不到：窗口显示「此世界尚未映射到地图」并提供打开配置/外部打开的入口（取决于实现）。
+
+### 4.5 模组描述（示意，最终以 27/28 为准）
 
 ```json
 {
   "id": "atlas",
   "title": "世界地图",
-  "protocol": "storybook-map/1",
+  "version": "0.1.0",
+  "source": {
+    "type": "iframe",
+    "url": "http://127.0.0.1:5173/?embed=storybook"
+  },
+  "trust": "trusted-local",
+  "protocols": [],
+  "worldMap": {
+    "tavern": { "seed": "…", "scene": "…" }
+  },
   "window": {
-    "defaultRect": { "x": 700, "y": 120, "w": 900, "h": 620 },
-    "defaultVisible": false,
-    "src": "http://127.0.0.1:<civatlas-port>/…"
+    "defaultRect": { "x": 700, "y": 120, "w": 940, "h": 620 },
+    "defaultVisible": false
   }
 }
 ```
 
-- 没有该描述文件 / 模组被禁用 / 页面加载失败：不建立窗口，不影响游戏；若界面有入口则显示文字兜底。
-- 核心只认识 `storybook-map/1` 协议与描述文件，不 import 模组代码。
+说明：
+
+```text
+protocols 为空 → 模式 A（黑盒 iframe）
+protocols: ['storybook-map/1'] → 模式 B
+worldMap 属于模组，不属于 Storybook 核心
+```
 
 ---
 
-## 5. 许可边界（保持酒馆 MIT）
+## 5. 许可边界（精确版）
 
 ```text
-酒馆本体（Storybook 代码）        MIT
-酒馆故事内容                       CC-BY-NC-SA 4.0（LICENSE-CONTENT）
-地图模组（若打包/修改 CivAtlas）   AGPL-3.0（含源码、协议、修改说明、署名与 NOTICE）
-CivAtlas 本体                      按其 AGPL-3.0 条款独立发布
+Storybook 代码              MIT
+Storybook 故事内容          CC-BY-NC-SA 4.0（LICENSE-CONTENT）
+CivAtlas 代码               AGPL-3.0-only
+CivAtlas 的地图数据/第三方素材  许可证未单独确认；随其来源单独遵守
 ```
 
 硬约束：
 
 ```text
-1 MIT 目录里不出现 CivAtlas 的 AGPL 源码、不直接 import 它的代码
-2 许可边界落在进程/iframe/HTTP，而不是"同一页面里复制一段"
-3 模组单独成包，携带 AGPL LICENSE、源码链接、修改说明、原项目署名
-4 卸载模组 = 删除模组包 / 关闭开关，酒馆本体、官方书与存档完整可用
-5 地图数据（历史/地理/编年史）的许可随 CivAtlas 数据来源；不要混入 CC-BY-NC-SA 的故事内容
+1 Storybook MIT 目录里不放 CivAtlas AGPL 源码，不直接 import 其代码
+2 许可边界落在进程 / iframe / HTTP，而不是同一页面里复制一段代码
+3 打包或修改 CivAtlas 的模组按 AGPL-3.0-only 发布：
+    源码、许可证全文、修改说明、原项目署名与 NOTICE
+4 只是"声明式外壳"（配置 URL、iframe 包装、不打包也不修改 CivAtlas）的模组，
+   不自动视为 AGPL；其自身许可可另定。一旦打包/修改 CivAtlas，就按 AGPL 发布。
+5 CivAtlas 的地图数据/第三方素材：代码许可（AGPL）与数据许可分开声明，
+   在拿到明确的数据许可前，不写"数据许可随 CivAtlas 数据来源"这类结论。
+6 卸载模组 = 删除模组包/关闭开关，Storybook 本体、官方书与存档完整可用
 ```
 
 ---
 
 ## 6. 验收清单（可测）
 
-### 无模组
+### 6.1 无模组
 
 ```text
 □ Storybook 正常启动，所有官方书可进可玩可存读
 □ 现有故事节点地图（大地图/小地图）不变
-□ 不出现地图窗口；若有"世界地图"入口，显示明确文字兜底
-□ 控制台无 CivAtlas 相关报错；测试全绿
+□ 不出现地图窗口；无 CivAtlas 请求；控制台无相关报错
 ```
 
-### 装了模组
+### 6.2 装模组（模式 A：bare iframe）
 
 ```text
-□ 关闭/默认隐藏时不影响游戏；打开后出现独立地图窗口（iframe）
-□ 显示当前世界（contentId/title 或模组声明映射）；显示年份，或明确"年份未同步"
-□ 切换年份后：国家/民族/州/城市/编年史刷新
-□ 点国家/城市：详情可读；可回传 selection（只读）
-□ 地图操作不改变 Storybook 时间、事实、时钟、线索、存档
-□ CivAtlas 停掉：地图窗口显示错误与重试，Storybook 主流程不受影响
-□ 在桌面壳（WebView2）与浏览器都能用（无跨源/localStorage 错误）
+□ CivAtlas 服务已启动时：窗口打开，看到当前配置的世界页面
+□ 在 CivAtlas 里切年份/点国家/城市/看编年史（在它自身内）
+□ CivAtlas 未启动/映射不到：窗口显示明确错误或"未映射"，主流程不受影响
+□ 不向 iframe 广播 Storybook 游戏状态；iframe 不能发游戏 command
 ```
 
-### 卸载/禁用
+### 6.3 装模组（模式 B：最小握手）
 
 ```text
-□ 删除模组或关闭开关后，核心与官方书恢复与"无模组"完全相同
-□ 无残留窗口、无启动依赖、无未处理异常
+□ ready/context 握手成功；显示 state.year（或"年份未同步"）
+□ setYear → 地图切年；国家/民族/州/城市/编年史刷新
+□ selection 只读显示；不改变 Storybook 时间/事实/时钟/线索/存档
+□ 未实现握手时不崩：仍按模式 A 显示
 ```
 
-### 许可
+### 6.4 卸载 / 通用
 
 ```text
-□ 酒馆代码仍为 MIT；内容许可说明不变
-□ 模组包含 AGPL-3.0 全文、源码获取方式、修改说明、CivAtlas 署名
-□ 酒馆 MIT 源码不包含 AGPL 代码
+□ 删除模组或关闭开关后，与"无模组"一致；无残留窗口/进程/端口
+□ CivAtlas 停掉：地图窗口显示错误与重试，主流程不受影响
+□ 桌面 WebView2 与浏览器都可用（无跨源/存储报错）
+□ Storybook 保留 MIT 与 CC-BY-NC-SA 说明；AGPL 仅随模组/外部项目
 ```
 
 ---
@@ -342,16 +408,18 @@ CivAtlas 本体                      按其 AGPL-3.0 条款独立发布
 ## 7. 还需要 CivAtlas 侧确认的问题
 
 ```text
-1 CivAtlas 的仓库地址、版本、准确许可证与数据许可
-2 是否提供稳定的本地 HTTP API？如何启动？端口/认证/CORS？
-3 页面能否被 iframe？能否加 postMessage 桥或 URL 参数（world/year）？
-4 世界 ID 如何确定？与 Storybook 的 contentId 如何对应（谁维护映射表）？
-5 年份范围、默认年份、切换年份的接口/URL 方案
-6 国家/民族/州/城市/编年史的数据结构与只读查询方式
-7 是否依赖 localStorage / IndexedDB / cookies（影响 iframe sandbox）
-8 是否有部署包/服务命令；未启动时如何报错与重试
-9 如果要打包：AGPL 源码与 NOTICE 的随包方式
-10 "编年史"的归属：是 CivAtlas 自带，还是需要 Storybook 提供事件？
+1 CivAtlas 仓库、版本、准确许可证（当前已知 AGPL-3.0-only）
+2 地图数据的许可 / 第三方素材清单
+3 页面是否能被 iframe；有无 X-Frame-Options / CSP frame-ancestors
+4 Vite dev/preview 的启动方式、端口、是否固定端口；origin 变化对存储的影响
+5 是否愿意新增 ?embed=storybook 最小只读桥（ready/state/selection/error；
+   接受 context/setYear）；不新增也能以模式 A 上线
+6 embed 模式下是否隐藏编辑/导入等写入口
+7 世界如何标识：seed、场景、世界文件、分享链接；映射表由谁维护
+8 年份范围、默认年份、切换年份方式
+9 国家/民族/州/城市/编年史的数据结构与查询方式（地图内部使用即可）
+10 是否依赖 localStorage/IndexedDB/cookies/ES module/HMR
+11 打包构建产物时的 AGPL 合规方式（源码、NOTICE、修改说明）
 ```
 
 ---
@@ -359,16 +427,19 @@ CivAtlas 本体                      按其 AGPL-3.0 条款独立发布
 ## 8. 分工建议
 
 ```text
-CivAtlas 侧（对方 AI）：
-  给出 API/iframe/许可情况；最好能提供一个可 iframe 的只读地图页面
-  最好实现 storybook-map/1 最小握手：ready / context / selection / error
+CivAtlas 侧：
+  · 给出可 iframe 的只读页面与 embed 模式（第一版增强项；可不做）
+  · 若做 embed：实现 ?embed=storybook 的 ready/state/selection/error +
+    接受 context/setYear
+  · 不负责 Storybook 状态/存档；不把 selection 写回酒馆
 
 Storybook 侧（我们）：
-  加"可选的声明式外部窗口"薄机制（没有模组就不创建）
-  实现 storybook-map/1 宿主端（context 广播、selection 只读展示、兜底文案）
-  世界书增加可选的 calendar 字段（以后；当前官方书无年份）
-  现有大地图/小地图保持不动
+  · 通用窗口契约（27）与可选窗口机制
+  · 地图窗口（bare iframe 优先；协议桥为可选）
+  · 只读上下文与兜底文案；世界映射表由模组提供
+  · 保持现有内置地图、官方书不受影响
 
-验收前不做：
-  不写回世界；不把 CivAtlas 做成核心依赖；不替换内置地图
+地图模组（独立包）：
+  · 声明窗口、CivAtlas URL、contentId → world 映射表、trust/sandbox
+  · 仅当打包/修改 CivAtlas 时按 AGPL-3.0-only 发布；否则许可另定
 ```
